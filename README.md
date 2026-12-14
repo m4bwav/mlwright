@@ -6,6 +6,8 @@ An agent plugin for machine learning experiments that someone else can check. It
 
 Models already know the ML method. What they skip, unless something makes them, is running the seeds and leaving records. mlwright makes both the default.
 
+Documentation: the [wiki](https://github.com/m4bwav/mlwright/wiki) (getting started, the `mw.py` reference, recipes, FAQ).
+
 ## Install
 
 Claude Code:
