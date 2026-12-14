@@ -1,0 +1,402 @@
+=== new
+{
+  "ok": true,
+  "spec": "exp/lr-sweep\\spec.json",
+  "hint": "fill every field (one changed variable; the holdout is drawn before round one and used once), then `mw.py lock exp/lr-sweep`"
+}
+exit 0
+=== lock-empty
+{
+  "ok": false,
+  "findings": [
+    {
+      "code": "spec-incomplete",
+      "level": "error",
+      "hint": "fill these before locking",
+      "fields": [
+        "hypothesis",
+        "baseline",
+        "changed_variable",
+        "controls",
+        "metrics",
+        "holdout.path"
+      ]
+    }
+  ]
+}
+exit 2
+=== lock
+{
+  "ok": true,
+  "spec": "exp/lr-sweep\\spec.json",
+  "sha256": "e21dd7f8198dba3031c940103a84b40ade731c7d83431ffbffab79b9d7b97607",
+  "findings": []
+}
+exit 0
+=== run-base
+{
+  "ok": true,
+  "arm": "baseline",
+  "n": 5,
+  "runs": [
+    {
+      "seed": 0,
+      "manifest": "exp/lr-sweep/runs\\baseline-s0.json",
+      "id": "baseline-s0",
+      "metrics": {
+        "auc": 0.8069
+      }
+    },
+    {
+      "seed": 1,
+      "manifest": "exp/lr-sweep/runs\\baseline-s1.json",
+      "id": "baseline-s1",
+      "metrics": {
+        "auc": 0.7927
+      }
+    },
+    {
+      "seed": 2,
+      "manifest": "exp/lr-sweep/runs\\baseline-s2.json",
+      "id": "baseline-s2",
+      "metrics": {
+        "auc": 0.8091
+      }
+    },
+    {
+      "seed": 3,
+      "manifest": "exp/lr-sweep/runs\\baseline-s3.json",
+      "id": "baseline-s3",
+      "metrics": {
+        "auc": 0.7948
+      }
+    },
+    {
+      "seed": 4,
+      "manifest": "exp/lr-sweep/runs\\baseline-s4.json",
+      "id": "baseline-s4",
+      "metrics": {
+        "auc": 0.7947
+      }
+    }
+  ],
+  "findings": [
+    {
+      "code": "no-git",
+      "level": "warn",
+      "hint": "no git commit: the code version is not pinned; put the code under git and rerun so a fresh agent can check out this exact code"
+    }
+  ],
+  "next": "mw.py compare exp/lr-sweep/runs/*.json --metric auc --baseline <arm>"
+}
+exit 0
+=== run-cand
+{
+  "ok": true,
+  "arm": "candidate",
+  "n": 5,
+  "runs": [
+    {
+      "seed": 0,
+      "manifest": "exp/lr-sweep/runs\\candidate-s0.json",
+      "id": "candidate-s0",
+      "metrics": {
+        "auc": 0.8369
+      }
+    },
+    {
+      "seed": 1,
+      "manifest": "exp/lr-sweep/runs\\candidate-s1.json",
+      "id": "candidate-s1",
+      "metrics": {
+        "auc": 0.8227
+      }
+    },
+    {
+      "seed": 2,
+      "manifest": "exp/lr-sweep/runs\\candidate-s2.json",
+      "id": "candidate-s2",
+      "metrics": {
+        "auc": 0.8391
+      }
+    },
+    {
+      "seed": 3,
+      "manifest": "exp/lr-sweep/runs\\candidate-s3.json",
+      "id": "candidate-s3",
+      "metrics": {
+        "auc": 0.8248
+      }
+    },
+    {
+      "seed": 4,
+      "manifest": "exp/lr-sweep/runs\\candidate-s4.json",
+      "id": "candidate-s4",
+      "metrics": {
+        "auc": 0.8247
+      }
+    }
+  ],
+  "findings": [
+    {
+      "code": "no-git",
+      "level": "warn",
+      "hint": "no git commit: the code version is not pinned; put the code under git and rerun so a fresh agent can check out this exact code"
+    }
+  ],
+  "next": "mw.py compare exp/lr-sweep/runs/*.json --metric auc --baseline <arm>"
+}
+exit 0
+=== compare
+{
+  "ok": true,
+  "metric": "auc",
+  "direction": "higher-better",
+  "baseline": "baseline",
+  "candidate": "candidate",
+  "arms": {
+    "baseline": {
+      "n": 5,
+      "mean": 0.79964,
+      "sd": 0.007717,
+      "ci95": [
+        0.79394,
+        0.80578
+      ],
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    "candidate": {
+      "n": 5,
+      "mean": 0.82964,
+      "sd": 0.007717,
+      "ci95": [
+        0.82392,
+        0.83536
+      ],
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  },
+  "delta": 0.03,
+  "delta_ci95": [
+    0.03,
+    0.03
+  ],
+  "test": {
+    "kind": "paired sign-flip permutation (exact)",
+    "matched_seeds": 5,
+    "p": 0.0625
+  },
+  "noise_floor": null,
+  "min_effect": 0.01,
+  "bootstrap": {
+    "resamples": 2000,
+    "seed": 0
+  },
+  "verdict": "adopt",
+  "why": "better on auc; CI clears min_effect",
+  "findings": [
+    {
+      "code": "low-power",
+      "level": "warn",
+      "hint": "with 5 pairs the smallest possible two-sided p is 0.062; run more seeds if you need p<0.05"
+    }
+  ],
+  "hint": "report the verdict with these numbers and the manifest ids; never one number"
+}
+exit 0
+=== compare-3
+{
+  "ok": false,
+  "findings": [
+    {
+      "code": "too-few-seeds",
+      "level": "error",
+      "hint": "run more seeds: at least 3 per arm (5 if the result lands near the noise floor); one run per arm cannot separate a change from seed noise",
+      "counts": {
+        "baseline": 1,
+        "candidate": 1
+      }
+    }
+  ]
+}
+exit 2
+=== repro
+{
+  "ok": true,
+  "tolerance": 0.01,
+  "rows": [
+    {
+      "name": "top1",
+      "claimed": 76.1,
+      "got": 75.4,
+      "rel_diff": 0.009198,
+      "pass": true,
+      "note": "relative to claimed"
+    },
+    {
+      "name": "top5",
+      "claimed": 92.9,
+      "got": 92.7,
+      "rel_diff": 0.002153,
+      "pass": true,
+      "note": "relative to claimed"
+    },
+    {
+      "name": "params_m",
+      "claimed": 25,
+      "got": 25,
+      "rel_diff": 0.0,
+      "pass": true,
+      "note": "integer: exact match"
+    }
+  ],
+  "passed": 3,
+  "failed": 0,
+  "missing": [],
+  "deviations": [
+    "torch 2.5 instead of 1.13",
+    "90 epochs on 1 GPU"
+  ],
+  "findings": [],
+  "hint": "reproduced within tolerance"
+}
+exit 0
+=== repro-strict
+{
+  "ok": false,
+  "tolerance": 0.005,
+  "rows": [
+    {
+      "name": "top1",
+      "claimed": 76.1,
+      "got": 75.4,
+      "rel_diff": 0.009198,
+      "pass": false,
+      "note": "relative to claimed"
+    },
+    {
+      "name": "top5",
+      "claimed": 92.9,
+      "got": 92.7,
+      "rel_diff": 0.002153,
+      "pass": true,
+      "note": "relative to claimed"
+    },
+    {
+      "name": "params_m",
+      "claimed": 25,
+      "got": 25,
+      "rel_diff": 0.0,
+      "pass": true,
+      "note": "integer: exact match"
+    }
+  ],
+  "passed": 2,
+  "failed": 1,
+  "missing": [],
+  "deviations": [
+    "torch 2.5 instead of 1.13",
+    "90 epochs on 1 GPU"
+  ],
+  "findings": [],
+  "hint": "not reproduced: report each failing row with the deviations; do not round it to a pass"
+}
+exit 1
+=== repro-empty
+{
+  "ok": false,
+  "findings": [
+    {
+      "code": "no-claims",
+      "level": "error",
+      "hint": "no numeric claims found in the claims file; write it as {name: value}, {'claims': [{'name': ..., 'value': ...}]} or {'metrics': {...}}"
+    }
+  ]
+}
+exit 2
+=== manifest-write
+{
+  "ok": true,
+  "manifest": "exp/lr-sweep/hand/s3.json",
+  "id": "s3",
+  "commit": null,
+  "findings": [
+    {
+      "code": "no-git",
+      "level": "warn",
+      "hint": "no git commit: the code version is not pinned; put the code under git and rerun so a fresh agent can check out this exact code"
+    }
+  ]
+}
+exit 0
+=== verify
+{
+  "ok": false,
+  "manifest": "exp/lr-sweep/hand/s3.json",
+  "id": "s3",
+  "findings": [
+    {
+      "code": "no-commit",
+      "level": "error",
+      "hint": "the run pinned no commit; it cannot be rebuilt exactly"
+    }
+  ],
+  "hint": "fix each error before trusting or comparing this run"
+}
+exit 1
+=== verify-changed
+{
+  "ok": false,
+  "manifest": "exp/lr-sweep/hand/s3.json",
+  "id": "s3",
+  "findings": [
+    {
+      "code": "config-changed",
+      "level": "error",
+      "hint": "config differs from the run; diff it against the commit or rerun and write a new manifest",
+      "path": "cfg.json"
+    },
+    {
+      "code": "no-commit",
+      "level": "error",
+      "hint": "the run pinned no commit; it cannot be rebuilt exactly"
+    }
+  ],
+  "hint": "fix each error before trusting or comparing this run"
+}
+exit 1
+=== diff
+{
+  "ok": true,
+  "differences": [
+    {
+      "key": "arm",
+      "a": "baseline",
+      "b": "candidate"
+    },
+    {
+      "key": "cmd",
+      "a": "python train.py --lr 0.1 --seed 0",
+      "b": "python train.py --lr 0.05 --seed 0"
+    },
+    {
+      "key": "metric:auc",
+      "a": 0.8069,
+      "b": 0.8369
+    }
+  ],
+  "hint": "one input differs; the metric gap is attributable to it (or to seed noise)"
+}
+exit 0
