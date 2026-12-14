@@ -200,6 +200,14 @@ class Compare(unittest.TestCase):
         self.assertEqual(o1, o2)
         self.assertEqual(o1["verdict"], "adopt-partly")
 
+    def test_five_seeds_all_win_adopts(self):
+        # M2 prove run: 5 pairs, all one sign -> p=0.0625 is the floor; must not read as "no gain"
+        b = [0.869, 0.862, 0.854, 0.877, 0.869]
+        c = [0.900, 0.892, 0.885, 0.908, 0.900]
+        p = runs_file(self.d, self.rows("base", b) + self.rows("cand", c))
+        code, o = run(["compare", p, "--metric", "auc", "--baseline", "base"], self.d)
+        self.assertEqual(o["verdict"], "adopt", o)
+
     def test_three_seeds_inconclusive(self):
         p = runs_file(self.d, self.rows("base", [0.8, 0.82, 0.79]) + self.rows("cand", [0.81, 0.80, 0.83]))
         code, o = run(["compare", p, "--metric", "auc"], self.d)

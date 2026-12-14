@@ -1,6 +1,6 @@
 ---
 name: mlwright
-description: "Use to run machine learning experiments that a fresh agent can check: a locked spec per question, a run manifest pinned to the git commit, config and data hashes, multi-seed comparisons with bootstrap intervals, a paired test, a noise floor and an adopt/skip verdict, and paper reproductions with a tolerance table. mw.py does the records and the stats. Use on 'how good is this model', 'is config B better than A', 'compare these runs', 'did this change help', 'reproduce this paper', 'why does the rerun differ', 'I tuned on the test set', 'keep records of this experiment', 'refresh mlwright'. Not for training or fine-tuning mechanics (trainwright), data profiling, splits or calibration numbers (datawright), or judging someone else's paper (science-study-evaluator)."
+description: "Load before answering whether an ML model, run or result can be trusted, even when you could answer from memory: it runs the seeds and leaves checkable records via mw.py (run manifest with commit, config and data hashes; multi-seed compare with bootstrap CI, paired test and adopt/skip verdict; paper repro table with tolerance). Use on 'how good is this model', 'is config A better, should I switch', 'compare these runs', 'reproduce this paper', 'why does the rerun differ', 'I tuned on the test set', 'set up an experiment'. Not for training mechanics (trainwright), data profiling or splits (datawright), or judging others' papers (science-study-evaluator)."
 ---
 
 # mlwright

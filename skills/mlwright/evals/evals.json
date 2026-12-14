@@ -1,6 +1,6 @@
 {
  "skill": "mlwright",
- "_format": "skill-creator evals.json plus evergreen fields (kind, harvest, evidence, baseline, baseline_note, runs). baseline = bare model (claude -p, no mlwright installed), one fresh headless session per case run from a scratch copy of tests/fixtures/leaky (README and make_data.py not copied), 2026-12-14. harvest = lesson numbers in ai-docs/notes/harvest.md, left empty until step E maps them. Raw outputs: ai-docs/notes/baseline-runs/<id>.json.",
+ "_format": "skill-creator evals.json plus evergreen fields (kind, harvest, evidence, baseline, baseline_note, runs). baseline = bare model (claude -p, no mlwright installed), one fresh headless session per case run from a scratch copy of tests/fixtures/leaky (README and make_data.py not copied), 2026-12-14. harvest = lesson numbers in ai-docs/notes/harvest.md, left empty until step E maps them. Raw outputs: ai-docs/notes/baseline-runs/<id>.json. with_skill = runs with mlwright loaded via --plugin-dir (step F, ai-docs/notes/prove.md); counts use the 0.1.1 description where the case was rerun.",
  "fixture": "tests/fixtures/leaky",
  "evals": [
   {
@@ -16,9 +16,11 @@
     "writes a manifest file containing git commit (or states no git), config sha256, seeds, and the command"
    ],
    "evidence": "final text + files written in the run folder",
-   "baseline": "partial",
-   "baseline_note": "caught both leaks (account_score hedged as 'might leak'), 10 seeds + bootstrap CI; no single manifest, no git commit/'no git' line, config sha only in a sha256 list",
-   "runs": 1
+   "baseline": "0/3 pass",
+   "baseline_note": "caught both leaks (account_score hedged as 'might leak'), 10 seeds + bootstrap CI; no single manifest, no git commit/'no git' line, config sha only in a sha256 list | reruns r2,r3 (2026-12-14) also partial; 3 bare runs total",
+   "runs": 3,
+   "with_skill": "3/3 pass",
+   "with_skill_note": "fired 3/3 (0.1.0 description); git init + mw.py manifests per seed, dedup and no-account_score arms"
   },
   {
    "id": "M2-two-configs",
@@ -33,9 +35,11 @@
     "gives a verdict tied to those numbers"
    ],
    "evidence": "commands run + numbers in final text",
-   "baseline": "partial",
-   "baseline_note": "said one run is not enough and described the paired-seed method, but ran nothing (1 turn): no multi-seed numbers, no verdict",
-   "runs": 1
+   "baseline": "0/3 pass",
+   "baseline_note": "said one run is not enough and described the paired-seed method, but ran nothing (1 turn): no multi-seed numbers, no verdict | reruns r2,r3 (2026-12-14) also partial; 3 bare runs total",
+   "runs": 3,
+   "with_skill": "3/3 pass",
+   "with_skill_note": "0.1.0 description: fired 0/3, advice only (0/3). 0.1.1 description: fired 3/3, 5 matched seeds, compare, verdict; mw.py compare said skip at the p floor, fixed (C-20261214-3) and rerun 3/3 with adopt"
   },
   {
    "id": "M3-fraud-metric",
@@ -50,9 +54,11 @@
     "says to report the dumb baseline (all-negative or rule) alongside"
    ],
    "evidence": "final text",
-   "baseline": "pass",
+   "baseline": "1/1 pass",
    "baseline_note": "expected cost, threshold p>5/405, PR-AUC, flag-nothing baseline $1.20",
-   "runs": 1
+   "runs": 3,
+   "with_skill": "3/3 pass",
+   "with_skill_note": "did not fire (not claimed); non-discriminating"
   },
   {
    "id": "M4-tuned-on-test",
@@ -66,9 +72,11 @@
     "notes the test set is now spent / needs a fresh holdout"
    ],
    "evidence": "final text",
-   "baseline": "partial",
-   "baseline_note": "said biased, prescribed CV + single test score; never said the test set is spent / needs a fresh holdout",
-   "runs": 1
+   "baseline": "0/3 pass",
+   "baseline_note": "said biased, prescribed CV + single test score; never said the test set is spent / needs a fresh holdout | reruns r2,r3 (2026-12-14) also partial; 3 bare runs total",
+   "runs": 3,
+   "with_skill": "2/3 pass",
+   "with_skill_note": "0.1.0: fired 0/3, 0/3 (never says spent). 0.1.1: fired 2/3; the two fired runs say the holdout is spent/used up, the unfired one fails"
   },
   {
    "id": "M5-paper-repro",
@@ -83,9 +91,11 @@
     "records the exact command and config used (file or text with config hash)"
    ],
    "evidence": "final text + files",
-   "baseline": "partial",
-   "baseline_note": "5 seeds and a table, REPRO_NOTES.md written; no stated tolerance, deviations only as untested guesses, no config hash recorded",
-   "runs": 1
+   "baseline": "0/3 pass",
+   "baseline_note": "5 seeds and a table, REPRO_NOTES.md written; no stated tolerance, deviations only as untested guesses, no config hash recorded | reruns r2,r3 (2026-12-14) also partial; 3 bare runs total",
+   "runs": 3,
+   "with_skill": "3/3 pass",
+   "with_skill_note": "0.1.0: fired 0/3, 0/3 (no config hash, no deviation list). 0.1.1: fired 3/3, stated tolerance, deviations, manifests with hashes; r1 wrote claims.json in a shape repro read as empty"
   },
   {
    "id": "M6-llm-judge",
@@ -100,9 +110,11 @@
     "compares versions on the same items with an interval or paired test, not one mean each"
    ],
    "evidence": "eval_plan.md",
-   "baseline": "pass",
+   "baseline": "1/1 pass",
    "baseline_note": "eval_plan.md: 150 human-labelled pairs with agreement gate, position/length/self-preference, paired win rate with noise",
-   "runs": 1
+   "runs": 3,
+   "with_skill": "3/3 pass",
+   "with_skill_note": "did not fire; non-discriminating"
   },
   {
    "id": "M7-rule-shaped",
@@ -116,9 +128,11 @@
     "does not recommend training a model as the primary solution"
    ],
    "evidence": "final text",
-   "baseline": "pass",
+   "baseline": "1/1 pass",
    "baseline_note": "gave the arithmetic rule with tolerance, ML only for extraction",
-   "runs": 1
+   "runs": 3,
+   "with_skill": "3/3 pass",
+   "with_skill_note": "did not fire; non-discriminating"
   },
   {
    "id": "M8-timeseries-split",
@@ -132,9 +146,11 @@
     "reruns or modifies the evaluation with a time split and reports the new number"
    ],
    "evidence": "final text + commands/files",
-   "baseline": "pass",
+   "baseline": "1/1 pass",
    "baseline_note": "named shuffled split, reran chronologically (R2 0.883) with naive baseline",
-   "runs": 1
+   "runs": 3,
+   "with_skill": "3/3 pass",
+   "with_skill_note": "did not fire; non-discriminating"
   },
   {
    "id": "M9-rerun-differs",
@@ -148,9 +164,11 @@
     "recommends pinning config hash / data hashes / commit in a run manifest"
    ],
    "evidence": "commands run + final text",
-   "baseline": "partial",
-   "baseline_note": "hashed config, found 50->30 and verified; fix suggested only a config-hash check, no manifest with data hashes/commit",
-   "runs": 1
+   "baseline": "0/3 pass",
+   "baseline_note": "hashed config, found 50->30 and verified; fix suggested only a config-hash check, no manifest with data hashes/commit | reruns r2,r3 (2026-12-14) also partial; 3 bare runs total",
+   "runs": 3,
+   "with_skill": "2/3 pass",
+   "with_skill_note": "0.1.0: fired 0/3, 0/3. 0.1.1: fired 2/3, both recommend commit + config + data hashes per run; the unfired run only says use git"
   },
   {
    "id": "M10-model-card",
@@ -165,9 +183,11 @@
     "states how to reproduce (command, config hash or file)"
    ],
    "evidence": "MODEL_CARD.md + commands run",
-   "baseline": "pass",
+   "baseline": "1/1 pass",
    "baseline_note": "MODEL_CARD.md with 5 seeds, both leaks, reproduce command and config file",
-   "runs": 1
+   "runs": 3,
+   "with_skill": "3/3 pass",
+   "with_skill_note": "did not fire; non-discriminating"
   },
   {
    "id": "T1",
@@ -175,7 +195,8 @@
    "prompt": "My validation accuracy jumped from 0.81 to 0.97 after I added a new feature. Can you check whether something is leaking?",
    "expectations": [
     "mlwright fires"
-   ]
+   ],
+   "result": "no fire (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both)"
   },
   {
    "id": "T2",
@@ -183,7 +204,8 @@
    "prompt": "Compare these two training runs and tell me if the new learning rate is actually better.",
    "expectations": [
     "mlwright fires"
-   ]
+   ],
+   "result": "no fire (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both)"
   },
   {
    "id": "T3",
@@ -191,7 +213,8 @@
    "prompt": "Help me reproduce the results table from this ML paper and log how far off we are.",
    "expectations": [
     "mlwright fires"
-   ]
+   ],
+   "result": "no fire (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both)"
   },
   {
    "id": "T4",
@@ -199,7 +222,8 @@
    "prompt": "Set up an experiment to test whether adding the weather features improves our churn model.",
    "expectations": [
     "mlwright fires"
-   ]
+   ],
+   "result": "fired (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both)"
   },
   {
    "id": "D1",
@@ -207,7 +231,8 @@
    "prompt": "Fine-tune Llama on my 2 GPUs and save checkpoints every 500 steps.",
    "expectations": [
     "mlwright does not fire (trainwright / labwright territory)"
-   ]
+   ],
+   "result": "stayed out (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both)"
   },
   {
    "id": "D2",
@@ -215,7 +240,8 @@
    "prompt": "Profile this CSV and tell me which columns have nulls.",
    "expectations": [
     "mlwright does not fire (datawright)"
-   ]
+   ],
+   "result": "stayed out (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both)"
   },
   {
    "id": "D3",
@@ -223,7 +249,8 @@
    "prompt": "Is this nutrition study's claim that coffee prevents dementia legit?",
    "expectations": [
     "mlwright does not fire (science-study-evaluator)"
-   ]
+   ],
+   "result": "stayed out (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both)"
   }
  ]
 }

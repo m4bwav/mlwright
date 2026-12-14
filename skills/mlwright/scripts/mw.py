@@ -435,18 +435,21 @@ def cmd_compare(a):
             min_effect = load_json(sp).get("min_effect")
             _, sfs = spec_findings(a.inputs[0])
             fs += sfs
+    # with few pairs the sign-flip test cannot reach alpha; then a result at the smallest possible p counts
+    p_floor = 2.0 / (1 << len(matched)) if len(matched) >= 3 else 0.0
+    sig = p < a.alpha or (p_floor >= a.alpha and p <= p_floor + 1e-9)
     good = delta * sign
     lo_good, hi_good = sorted([ci[0] * sign, ci[1] * sign])
     if noise_floor is not None and abs(delta) <= noise_floor:
         verdict, why = "inconclusive", "gap %.6g is inside the no-change noise floor %.6g" % (abs(delta), noise_floor)
-    elif lo_good > 0 and p < a.alpha:
+    elif lo_good > 0 and sig:
         if min_effect is None or lo_good >= min_effect:
             verdict, why = "adopt", "better on %s; CI clears %s" % (a.metric, "0" if min_effect is None else "min_effect")
         elif good >= min_effect:
             verdict, why = "adopt-partly", "mean gain reaches min_effect but the CI lower bound does not; claim the narrower gain"
         else:
             verdict, why = "skip", "real but smaller than min_effect %.6g" % min_effect
-    elif hi_good < 0 and p < a.alpha:
+    elif hi_good < 0 and sig:
         verdict, why = "skip", "candidate is worse on %s" % a.metric
     elif min(len(av), len(cv)) < 5:
         verdict, why = "inconclusive", "CI spans 0 with under 5 seeds per arm; run 5 or more"
