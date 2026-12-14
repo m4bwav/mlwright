@@ -1,0 +1,17 @@
+{
+  "name": "mlwright",
+  "owner": {
+    "name": "m4bwav"
+  },
+  "metadata": {
+    "description": "Machine learning experiments someone else can check"
+  },
+  "plugins": [
+    {
+      "name": "mlwright",
+      "source": "./",
+      "version": "0.1.4",
+      "description": "Machine learning experiments a fresh agent can check: locked spec per question, run manifests pinned to commit, config and data hashes, multi-seed comparisons with bootstrap CI, paired test, noise floor and adopt/skip verdict, paper reproduction tables. mw.py new, lock, manifest, run, compare, repro."
+    }
+  ]
+}
