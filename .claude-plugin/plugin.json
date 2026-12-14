@@ -1,0 +1,11 @@
+{
+  "name": "mlwright",
+  "version": "0.1.0",
+  "description": "Machine learning experiments a fresh agent can check: locked spec per question, run manifests pinned to commit, config and data hashes, multi-seed comparisons with bootstrap CI, paired test, noise floor and adopt/skip verdict, paper reproduction tables. mw.py new, lock, manifest, compare, repro.",
+  "skills": "./skills",
+  "author": {
+    "name": "m4bwav"
+  },
+  "repository": "https://github.com/m4bwav/mlwright",
+  "license": "MIT"
+}

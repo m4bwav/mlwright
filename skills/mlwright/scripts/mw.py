@@ -1,0 +1,588 @@
+#!/usr/bin/env python3
+"""mw.py: experiment records for ML work. Python 3.9+, standard library only.
+
+Verbs (all print JSON with findings and hints):
+  new <dir> --question Q          experiment folder + spec.json template
+  lock <dir>                      stamp spec sha256; later commands warn spec-changed
+  manifest write --cmd C --config F --seed N [--data F ...] [--metric k=v ...] --out runs/<id>.json
+  manifest verify <manifest>      re-hash config/data, compare commit; exit 1 on drift
+  manifest diff <a> <b>           what differs between two runs
+  compare <manifests... | runs.json> --metric M
+                                  per-arm mean, sd, bootstrap CI, paired sign-flip test, verdict
+  repro <claims.json> <got.json> --tol 0.05
+                                  claimed vs got table with relative tolerance
+
+Exit codes: 0 ok, 1 drift / failed check, 2 refused (bad input, dirty tree, too few seeds).
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import math
+import os
+import platform
+import random
+import subprocess
+import sys
+
+SCHEMA = 1
+SPEC_FIELDS = ["question", "hypothesis", "baseline", "changed_variable", "controls",
+               "metrics", "holdout", "min_effect"]
+
+
+# ---------- helpers ----------
+
+def out(obj, code=0):
+    sys.stdout.write(json.dumps(obj, indent=2, sort_keys=False) + "\n")
+    return code
+
+
+def finding(code, hint, level="warn", **extra):
+    f = {"code": code, "level": level, "hint": hint}
+    f.update(extra)
+    return f
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
+
+
+def load_json(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_json(path, obj):
+    d = os.path.dirname(os.path.abspath(path))
+    os.makedirs(d, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(obj, f, indent=2)
+        f.write("\n")
+
+
+def git(args, cwd):
+    try:
+        r = subprocess.run(["git"] + args, cwd=cwd, capture_output=True, text=True)
+    except OSError:
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def git_state(cwd):
+    commit = git(["rev-parse", "HEAD"], cwd)
+    if commit is None:
+        return None, None
+    status = git(["status", "--porcelain", "--untracked-files=no"], cwd)
+    return commit, bool(status)
+
+
+# ---------- spec ----------
+
+def spec_hash(spec):
+    body = {k: v for k, v in spec.items() if k != "lock"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def find_spec(start):
+    d = os.path.abspath(start)
+    if os.path.isfile(d):
+        d = os.path.dirname(d)
+    for _ in range(4):
+        p = os.path.join(d, "spec.json")
+        if os.path.isfile(p):
+            return p
+        parent = os.path.dirname(d)
+        if parent == d:
+            break
+        d = parent
+    return None
+
+
+def spec_findings(start):
+    p = find_spec(start)
+    if not p:
+        return None, []
+    spec = load_json(p)
+    lock = spec.get("lock")
+    if not lock:
+        return p, [finding("spec-unlocked", "run `mw.py lock <dir>` before the first run so later edits show")]
+    if lock.get("sha256") != spec_hash(spec):
+        return p, [finding("spec-changed", "spec.json changed after lock: runs before and after test different "
+                           "questions; revert, or start a new experiment folder", spec=p)]
+    return p, []
+
+
+def cmd_new(a):
+    d = a.dir
+    p = os.path.join(d, "spec.json")
+    if os.path.exists(p):
+        return out({"ok": False, "findings": [finding("exists", "spec.json already there; edit it or pick a new folder",
+                                                       "error")]}, 2)
+    spec = {
+        "schema_version": SCHEMA,
+        "question": a.question,
+        "hypothesis": "",
+        "baseline": "",
+        "changed_variable": "",
+        "controls": [],
+        "metrics": [],
+        "holdout": {"path": "", "source_family": "", "used": False},
+        "min_effect": None,
+        "created": now(),
+    }
+    os.makedirs(os.path.join(d, "runs"), exist_ok=True)
+    save_json(p, spec)
+    return out({"ok": True, "spec": p, "hint": "fill every field (one changed variable; the holdout is drawn "
+                "before round one and used once), then `mw.py lock " + d + "`"})
+
+
+def cmd_lock(a):
+    p = os.path.join(a.dir, "spec.json")
+    if not os.path.isfile(p):
+        return out({"ok": False, "findings": [finding("no-spec", "run `mw.py new` first", "error")]}, 2)
+    spec = load_json(p)
+    empty = [k for k in SPEC_FIELDS if spec.get(k) in ("", [], None) and k != "min_effect"]
+    h = spec.get("holdout")
+    if isinstance(h, dict) and not h.get("path"):
+        empty.append("holdout.path")
+    fs = []
+    if empty:
+        fs.append(finding("spec-incomplete", "fill these before locking", "error", fields=empty))
+        return out({"ok": False, "findings": fs}, 2)
+    if spec.get("min_effect") is None:
+        fs.append(finding("no-min-effect", "set min_effect (smallest gain worth acting on) so compare can rule "
+                          "adopt vs adopt-partly"))
+    spec["lock"] = {"sha256": spec_hash(spec), "locked_at": now()}
+    save_json(p, spec)
+    return out({"ok": True, "spec": p, "sha256": spec["lock"]["sha256"], "findings": fs})
+
+
+# ---------- manifest ----------
+
+def parse_metric(s):
+    if "=" not in s:
+        raise ValueError("metric must be k=v: %r" % s)
+    k, v = s.split("=", 1)
+    try:
+        v = int(v) if v.strip().lstrip("-").isdigit() else float(v)
+    except ValueError:
+        pass
+    return k.strip(), v
+
+
+def cmd_manifest_write(a):
+    fs = []
+    repo = a.repo or os.getcwd()
+    commit, dirty = git_state(repo)
+    if commit is None:
+        fs.append(finding("no-git", "no git commit: the code version is not pinned; put the code under git "
+                          "and rerun so a fresh agent can check out this exact code"))
+    elif dirty and not a.allow_dirty:
+        return out({"ok": False, "findings": [finding("dirty-tree", "commit the changes first; --allow-dirty "
+                   "writes the manifest but marks it dirty (not reproducible from the commit)", "error")]}, 2)
+    elif dirty:
+        fs.append(finding("dirty-run", "uncommitted changes were in the tree; this run cannot be rebuilt from the commit"))
+    if not os.path.isfile(a.config):
+        return out({"ok": False, "findings": [finding("file-missing", "config not found", "error", path=a.config)]}, 2)
+    data = []
+    for p in a.data or []:
+        if not os.path.isfile(p):
+            return out({"ok": False, "findings": [finding("file-missing", "data file not found", "error", path=p)]}, 2)
+        data.append({"path": p, "sha256": sha256_file(p), "bytes": os.path.getsize(p)})
+    try:
+        metrics = dict(parse_metric(m) for m in a.metric or [])
+    except ValueError as e:
+        return out({"ok": False, "findings": [finding("bad-metric", str(e), "error")]}, 2)
+    spec_path, sfs = spec_findings(a.out)
+    fs += sfs
+    rid = a.id or os.path.splitext(os.path.basename(a.out))[0]
+    if os.path.exists(a.out) and not a.force:
+        return out({"ok": False, "findings": [finding("exists", "each run gets a new id; pick another --out or "
+                   "pass --force", "error", path=a.out)]}, 2)
+    m = {
+        "schema_version": SCHEMA,
+        "id": rid,
+        "arm": a.arm,
+        "cmd": a.cmd,
+        "seed": a.seed,
+        "git": {"commit": commit, "dirty": bool(dirty) if commit else None, "repo": os.path.abspath(repo) if a.abs_paths else None},
+        "config": {"path": a.config, "sha256": sha256_file(a.config)},
+        "data": data,
+        "metrics": metrics,
+        "env": {"python": platform.python_version(), "platform": platform.platform(),
+                "machine": platform.machine()},
+        "spec": {"path": spec_path, "sha256": load_json(spec_path).get("lock", {}).get("sha256")} if spec_path else None,
+        "timestamp": now(),
+        "status": a.status,
+    }
+    if not metrics:
+        fs.append(finding("no-metrics", "add --metric k=v for every number you will report; a number with no "
+                          "manifest cannot be checked"))
+    save_json(a.out, m)
+    return out({"ok": True, "manifest": a.out, "id": rid, "commit": commit, "findings": fs})
+
+
+def cmd_manifest_verify(a):
+    m = load_json(a.manifest)
+    fs = []
+    base = a.base or os.getcwd()
+
+    def resolve(p):
+        return p if os.path.isabs(p) else os.path.join(base, p)
+
+    cfg = m.get("config") or {}
+    if cfg.get("path"):
+        p = resolve(cfg["path"])
+        if not os.path.isfile(p):
+            fs.append(finding("file-missing", "config is gone; restore it or record why", "error", path=cfg["path"]))
+        elif sha256_file(p) != cfg.get("sha256"):
+            fs.append(finding("config-changed", "config differs from the run; diff it against the commit or rerun "
+                              "and write a new manifest", "error", path=cfg["path"]))
+    for d in m.get("data") or []:
+        p = resolve(d["path"])
+        if not os.path.isfile(p):
+            fs.append(finding("file-missing", "data file is gone", "error", path=d["path"]))
+        elif sha256_file(p) != d.get("sha256"):
+            fs.append(finding("data-changed", "data differs from the run: the numbers no longer describe this "
+                              "file; find what regenerated it", "error", path=d["path"]))
+    g = m.get("git") or {}
+    if g.get("commit"):
+        cur, dirty = git_state(a.repo or base)
+        if cur is None:
+            fs.append(finding("no-git-here", "cannot read the current commit; run verify inside the repo or pass --repo"))
+        elif cur != g["commit"]:
+            fs.append(finding("commit-changed", "code moved since the run; `git checkout %s` to rerun it exactly"
+                              % g["commit"][:12], "error", run=g["commit"], now=cur))
+        elif dirty:
+            fs.append(finding("dirty-now", "the tree has uncommitted changes; a rerun now may not match"))
+    else:
+        fs.append(finding("no-commit", "the run pinned no commit; it cannot be rebuilt exactly", "error"))
+    if g.get("dirty"):
+        fs.append(finding("dirty-run", "the run was made from a dirty tree", "error"))
+    _, sfs = spec_findings(a.manifest)
+    fs += sfs
+    bad = [f for f in fs if f["level"] == "error"]
+    return out({"ok": not bad, "manifest": a.manifest, "id": m.get("id"), "findings": fs,
+                "hint": "pins hold; a fresh agent can rerun `%s` with seed %s" % (m.get("cmd"), m.get("seed"))
+                if not bad else "fix each error before trusting or comparing this run"}, 1 if bad else 0)
+
+
+def flat(m):
+    r = {}
+    for k in ("cmd", "seed", "arm", "status"):
+        r[k] = m.get(k)
+    r["git.commit"] = (m.get("git") or {}).get("commit")
+    r["git.dirty"] = (m.get("git") or {}).get("dirty")
+    r["config.sha256"] = (m.get("config") or {}).get("sha256")
+    for d in m.get("data") or []:
+        r["data:" + d["path"]] = d.get("sha256")
+    for k, v in (m.get("metrics") or {}).items():
+        r["metric:" + k] = v
+    for k, v in (m.get("env") or {}).items():
+        r["env." + k] = v
+    return r
+
+
+def cmd_manifest_diff(a):
+    fa, fb = flat(load_json(a.a)), flat(load_json(a.b))
+    diffs = [{"key": k, "a": fa.get(k), "b": fb.get(k)} for k in sorted(set(fa) | set(fb)) if fa.get(k) != fb.get(k)]
+    inputs = [d["key"] for d in diffs if not d["key"].startswith(("metric:", "env.", "seed", "arm", "status"))]
+    hint = ("inputs differ (%s): metric gaps may come from these, not the change under test" % ", ".join(inputs)
+            if len(inputs) > 1 else "one input differs; the metric gap is attributable to it (or to seed noise)"
+            if inputs else "same inputs; any metric gap is run-to-run noise")
+    return out({"ok": True, "differences": diffs, "hint": hint})
+
+
+# ---------- compare ----------
+
+def mean(xs):
+    return sum(xs) / len(xs)
+
+
+def sd(xs):
+    if len(xs) < 2:
+        return 0.0
+    m = mean(xs)
+    return math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1))
+
+
+def pct(xs, q):
+    xs = sorted(xs)
+    i = q * (len(xs) - 1)
+    lo, hi = int(math.floor(i)), int(math.ceil(i))
+    return xs[lo] + (xs[hi] - xs[lo]) * (i - lo)
+
+
+def boot_ci(xs, rng, b):
+    ms = [mean([xs[rng.randrange(len(xs))] for _ in xs]) for _ in range(b)]
+    return [pct(ms, 0.025), pct(ms, 0.975)]
+
+
+def boot_diff_ci(a, c, rng, b):
+    ms = [mean([c[rng.randrange(len(c))] for _ in c]) - mean([a[rng.randrange(len(a))] for _ in a]) for _ in range(b)]
+    return [pct(ms, 0.025), pct(ms, 0.975)]
+
+
+def signflip_p(diffs, rng, b):
+    n = len(diffs)
+    obs = abs(sum(diffs))
+    if n <= 16:
+        hits = 0
+        for mask in range(1 << n):
+            s = sum(d if not (mask >> i) & 1 else -d for i, d in enumerate(diffs))
+            if abs(s) >= obs - 1e-12:
+                hits += 1
+        return hits / float(1 << n), "exact"
+    hits = sum(1 for _ in range(b) if abs(sum(d if rng.random() < 0.5 else -d for d in diffs)) >= obs - 1e-12)
+    return (hits + 1) / float(b + 1), "monte-carlo"
+
+
+def label_perm_p(a, c, rng, b):
+    obs = abs(mean(c) - mean(a))
+    pool = list(a) + list(c)
+    hits = 0
+    for _ in range(b):
+        rng.shuffle(pool)
+        if abs(mean(pool[len(a):]) - mean(pool[:len(a)])) >= obs - 1e-12:
+            hits += 1
+    return (hits + 1) / float(b + 1)
+
+
+def load_records(paths, metric):
+    """Return list of {arm, seed, value, id}."""
+    recs = []
+    for p in paths:
+        obj = load_json(p)
+        items = obj if isinstance(obj, list) else obj.get("runs") if isinstance(obj, dict) and "runs" in obj else [obj]
+        for it in items:
+            mets = it.get("metrics") if isinstance(it.get("metrics"), dict) else it
+            if metric not in mets:
+                raise KeyError("%s: run %s has no metric %r" % (p, it.get("id", "?"), metric))
+            recs.append({"arm": it.get("arm") or "default", "seed": it.get("seed"),
+                         "value": float(mets[metric]), "id": it.get("id")})
+    return recs
+
+
+def cmd_compare(a):
+    try:
+        recs = load_records(a.inputs, a.metric)
+    except (KeyError, ValueError, OSError) as e:
+        return out({"ok": False, "findings": [finding("bad-input", str(e), "error")]}, 2)
+    arms = []
+    for r in recs:
+        if r["arm"] not in arms:
+            arms.append(r["arm"])
+    by = {k: [r for r in recs if r["arm"] == k] for k in arms}
+    base = a.baseline or arms[0]
+    noise = a.noise_arm
+    cands = [k for k in arms if k not in (base, noise)]
+    if base not in by or len(cands) != 1 or (noise and noise not in by):
+        return out({"ok": False, "arms": arms, "findings": [finding(
+            "arms", "need a baseline arm and exactly one candidate arm (plus an optional --noise-arm); set 'arm' "
+            "in each manifest (`manifest write --arm`) and pass --baseline", "error")]}, 2)
+    cand = cands[0]
+    short = {k: len(v) for k, v in by.items() if len(v) < 3}
+    if short:
+        return out({"ok": False, "findings": [finding(
+            "too-few-seeds", "run more seeds: at least 3 per arm (5 if the result lands near the noise floor); "
+            "one run per arm cannot separate a change from seed noise", "error", counts=short)]}, 2)
+    rng = random.Random(a.seed)
+    sign = -1.0 if a.lower_better else 1.0
+    summary = {}
+    for k, v in by.items():
+        xs = [r["value"] for r in v]
+        summary[k] = {"n": len(xs), "mean": round(mean(xs), 6), "sd": round(sd(xs), 6),
+                      "ci95": [round(x, 6) for x in boot_ci(xs, rng, a.boot)], "seeds": [r["seed"] for r in v]}
+    bmap = {r["seed"]: r["value"] for r in by[base] if r["seed"] is not None}
+    cmap = {r["seed"]: r["value"] for r in by[cand] if r["seed"] is not None}
+    matched = sorted(set(bmap) & set(cmap), key=str)
+    fs = []
+    av, cv = [r["value"] for r in by[base]], [r["value"] for r in by[cand]]
+    if len(matched) >= 3:
+        diffs = [cmap[s] - bmap[s] for s in matched]
+        delta = mean(diffs)
+        ci = boot_ci(diffs, rng, a.boot)
+        p, how = signflip_p(diffs, rng, a.perm)
+        test = {"kind": "paired sign-flip permutation (%s)" % how, "matched_seeds": len(matched), "p": round(p, 6)}
+        if len(matched) <= 5:
+            fs.append(finding("low-power", "with %d pairs the smallest possible two-sided p is %.3f; run more seeds "
+                              "if you need p<0.05" % (len(matched), 2.0 / (1 << len(matched)))))
+    else:
+        delta = mean(cv) - mean(av)
+        ci = boot_diff_ci(av, cv, rng, a.boot)
+        p = label_perm_p(av, cv, rng, a.perm)
+        test = {"kind": "unpaired label permutation", "matched_seeds": len(matched), "p": round(p, 6)}
+        fs.append(finding("unpaired", "seeds do not match across arms; rerun both arms on the same seeds for a "
+                          "paired test (more power)"))
+    noise_floor = None
+    if noise:
+        nv = [r["value"] for r in by[noise]]
+        nmap = {r["seed"]: r["value"] for r in by[noise] if r["seed"] is not None}
+        nm = sorted(set(bmap) & set(nmap), key=str)
+        noise_floor = abs(mean([nmap[s] - bmap[s] for s in nm])) if len(nm) >= 3 else abs(mean(nv) - mean(av))
+    min_effect = a.min_effect
+    if min_effect is None:
+        sp = find_spec(a.inputs[0])
+        if sp:
+            min_effect = load_json(sp).get("min_effect")
+            _, sfs = spec_findings(a.inputs[0])
+            fs += sfs
+    good = delta * sign
+    lo_good, hi_good = sorted([ci[0] * sign, ci[1] * sign])
+    if noise_floor is not None and abs(delta) <= noise_floor:
+        verdict, why = "inconclusive", "gap %.6g is inside the no-change noise floor %.6g" % (abs(delta), noise_floor)
+    elif lo_good > 0 and p < a.alpha:
+        if min_effect is None or lo_good >= min_effect:
+            verdict, why = "adopt", "better on %s; CI clears %s" % (a.metric, "0" if min_effect is None else "min_effect")
+        elif good >= min_effect:
+            verdict, why = "adopt-partly", "mean gain reaches min_effect but the CI lower bound does not; claim the narrower gain"
+        else:
+            verdict, why = "skip", "real but smaller than min_effect %.6g" % min_effect
+    elif hi_good < 0 and p < a.alpha:
+        verdict, why = "skip", "candidate is worse on %s" % a.metric
+    elif min(len(av), len(cv)) < 5:
+        verdict, why = "inconclusive", "CI spans 0 with under 5 seeds per arm; run 5 or more"
+    else:
+        verdict, why = "skip", "no detectable gain at %d seeds per arm" % min(len(av), len(cv))
+    if min_effect is None:
+        fs.append(finding("no-min-effect", "pass --min-effect (or set it in spec.json) so a tiny real gain is not adopted"))
+    return out({"ok": True, "metric": a.metric, "direction": "lower-better" if a.lower_better else "higher-better",
+                "baseline": base, "candidate": cand, "arms": summary,
+                "delta": round(delta, 6), "delta_ci95": [round(x, 6) for x in ci], "test": test,
+                "noise_floor": None if noise_floor is None else round(noise_floor, 6), "min_effect": min_effect,
+                "bootstrap": {"resamples": a.boot, "seed": a.seed},
+                "verdict": verdict, "why": why, "findings": fs,
+                "hint": "report the verdict with these numbers and the manifest ids; never one number"})
+
+
+# ---------- repro ----------
+
+def claim_map(obj):
+    if isinstance(obj, dict) and isinstance(obj.get("claims"), list):
+        return {c["name"]: c["value"] for c in obj["claims"]}, obj.get("deviations")
+    if isinstance(obj, dict) and isinstance(obj.get("metrics"), dict):
+        return dict(obj["metrics"]), obj.get("deviations")
+    if isinstance(obj, dict):
+        return {k: v for k, v in obj.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}, obj.get("deviations")
+    raise ValueError("expected {name: value}, {claims: [...]} or a manifest")
+
+
+def cmd_repro(a):
+    try:
+        claims, _ = claim_map(load_json(a.claims))
+        got, devs = claim_map(load_json(a.got))
+    except (ValueError, OSError, KeyError) as e:
+        return out({"ok": False, "findings": [finding("bad-input", str(e), "error")]}, 2)
+    rows, missing = [], []
+    for name, cv in claims.items():
+        if name not in got:
+            missing.append(name)
+            rows.append({"name": name, "claimed": cv, "got": None, "rel_diff": None, "pass": False,
+                         "note": "not measured"})
+            continue
+        gv = got[name]
+        if isinstance(cv, int) and isinstance(gv, int) and not isinstance(cv, bool):
+            ok, rd, note = cv == gv, (abs(gv - cv) / abs(cv) if cv else (0.0 if gv == cv else None)), "integer: exact match"
+        else:
+            denom = abs(float(cv)) if cv else 1.0
+            rd = abs(float(gv) - float(cv)) / denom
+            ok, note = rd <= a.tol, "relative to claimed" if cv else "claimed is 0: absolute difference"
+        rows.append({"name": name, "claimed": cv, "got": gv,
+                     "rel_diff": None if rd is None else round(rd, 6), "pass": bool(ok), "note": note})
+    fs = []
+    if missing:
+        fs.append(finding("missing-claims", "measure every claimed number or say why it cannot be", "error", names=missing))
+    if not devs:
+        fs.append(finding("no-deviations", "list every way your setup differs from the paper (data version, "
+                          "epochs, hardware, library versions, upstream SHA) under 'deviations' in got.json"))
+    failed = [r["name"] for r in rows if not r["pass"]]
+    return out({"ok": not failed, "tolerance": a.tol, "rows": rows, "passed": len(rows) - len(failed),
+                "failed": len(failed), "missing": missing, "deviations": devs or [], "findings": fs,
+                "hint": "reproduced within tolerance" if not failed else
+                "not reproduced: report each failing row with the deviations; do not round it to a pass"},
+               1 if failed else 0)
+
+
+# ---------- cli ----------
+
+def build():
+    ap = argparse.ArgumentParser(prog="mw.py", description=__doc__.split("\n")[0])
+    ap.add_argument("--json", action="store_true", default=True, help="JSON output (the default and only format)")
+    sub = ap.add_subparsers(dest="verb", required=True)
+
+    p = sub.add_parser("new", help="experiment folder + spec.json")
+    p.add_argument("dir")
+    p.add_argument("--question", required=True)
+    p.set_defaults(fn=cmd_new)
+
+    p = sub.add_parser("lock", help="stamp spec.json sha256")
+    p.add_argument("dir")
+    p.set_defaults(fn=cmd_lock)
+
+    m = sub.add_parser("manifest", help="write | verify | diff run manifests")
+    ms = m.add_subparsers(dest="mverb", required=True)
+    w = ms.add_parser("write")
+    w.add_argument("--cmd", required=True, help="the exact command that produced the run")
+    w.add_argument("--config", required=True)
+    w.add_argument("--seed", required=True, type=int)
+    w.add_argument("--data", nargs="*", default=[])
+    w.add_argument("--metric", nargs="*", default=[], help="k=v pairs")
+    w.add_argument("--out", required=True, help="runs/<id>.json")
+    w.add_argument("--arm", default="default", help="arm label for compare (baseline, candidate, noise)")
+    w.add_argument("--id")
+    w.add_argument("--status", default="ok")
+    w.add_argument("--repo", help="git repo of the code (default: cwd)")
+    w.add_argument("--allow-dirty", action="store_true")
+    w.add_argument("--force", action="store_true", help="overwrite an existing manifest")
+    w.add_argument("--abs-paths", action="store_true", help="record the absolute repo path (off: keeps manifests shareable)")
+    w.set_defaults(fn=cmd_manifest_write)
+    v = ms.add_parser("verify")
+    v.add_argument("manifest")
+    v.add_argument("--base", help="folder relative paths resolve from (default: cwd)")
+    v.add_argument("--repo")
+    v.set_defaults(fn=cmd_manifest_verify)
+    d = ms.add_parser("diff")
+    d.add_argument("a")
+    d.add_argument("b")
+    d.set_defaults(fn=cmd_manifest_diff)
+
+    c = sub.add_parser("compare", help="compare arms across seeds")
+    c.add_argument("inputs", nargs="+", help="manifests or a runs.json list of {arm, seed, metrics}")
+    c.add_argument("--metric", required=True)
+    c.add_argument("--baseline", help="baseline arm name (default: first arm seen)")
+    c.add_argument("--noise-arm", help="arm that reran the baseline with no change (noise floor)")
+    c.add_argument("--min-effect", type=float, help="smallest gain worth acting on (default: spec.json)")
+    c.add_argument("--lower-better", action="store_true")
+    c.add_argument("--alpha", type=float, default=0.05)
+    c.add_argument("--seed", type=int, default=0, help="seed for bootstrap and permutation")
+    c.add_argument("--boot", type=int, default=2000)
+    c.add_argument("--perm", type=int, default=10000)
+    c.set_defaults(fn=cmd_compare)
+
+    r = sub.add_parser("repro", help="claimed vs got with tolerance")
+    r.add_argument("claims")
+    r.add_argument("got")
+    r.add_argument("--tol", type=float, default=0.05, help="relative tolerance (integers must match exactly)")
+    r.set_defaults(fn=cmd_repro)
+    return ap
+
+
+def main(argv=None):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
+    a = build().parse_args(argv)
+    return a.fn(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

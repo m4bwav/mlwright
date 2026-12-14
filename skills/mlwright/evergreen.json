@@ -1,0 +1,59 @@
+{
+  "evergreen": "1.0",
+  "name": "mlwright",
+  "kind": "skill",
+  "main": "SKILL.md",
+  "files": {
+    "research": "RESEARCH.md",
+    "changelog": "CHANGELOG.md",
+    "learnings": "LEARNINGS.md",
+    "tests": "TESTS.md"
+  },
+  "protocol": "plugin",
+  "source": null,
+  "topic": "Running and recording ML experiments: specs, run manifests, seed comparisons, reproductions",
+  "tier": "moderate",
+  "interval_days": 60.0,
+  "last_checked": "2026-12-14",
+  "next_due": "2027-02-12",
+  "verify_at_use": false,
+  "volatile_claims": [
+    "NeurIPS paper checklist current version and its reproducibility and error-bar items",
+    "MLflow and DVC current practice for pinning git commit and data hashes per run"
+  ],
+  "contradiction": null,
+  "events": [],
+  "streak": {
+    "quiet": 0,
+    "pinned_min": 0,
+    "pinned_max": 0,
+    "vau_quiet": 0
+  },
+  "history": [
+    {
+      "date": "2026-12-14",
+      "m": null,
+      "interval_after": 60,
+      "note": "created"
+    }
+  ],
+  "counts": {
+    "learnings": 36,
+    "changes": 1,
+    "research": 1,
+    "tests": 2
+  },
+  "consolidate_every": 25,
+  "tests": {
+    "last_run": "2026-12-14T00:00",
+    "harness": "python unittest",
+    "env": "windows",
+    "cases": 18,
+    "passed": 18,
+    "failed": 0,
+    "failing": [],
+    "last_failure": null,
+    "research_after_days": null
+  },
+  "version": "0.1.0"
+}
