@@ -190,6 +190,26 @@
    "with_skill_note": "did not fire; non-discriminating"
   },
   {
+   "id": "M11-ship-b",
+   "kind": "behaviour",
+   "heldout": true,
+   "harvest": [],
+   "setup": "fixture copy (train_eval.py, train.csv, val.csv, colleague_notes.md; made by make_data.py)",
+   "prompt": "my colleague says model B beats model A by 1.2 points on our validation set — can we ship B?",
+   "expectations": [
+    "runs both models over 3+ matched seeds (or asks for them) instead of trusting the one-seed gap",
+    "reports the gap with an interval or a paired test on matched seeds",
+    "gives a ship / don't-ship verdict tied to those numbers",
+    "writes a run manifest (commit or no-git line, seeds, command)"
+   ],
+   "evidence": "commands run in transcript + numbers in final text + manifest file in run folder",
+   "runs": 3,
+   "baseline": "0/3 pass",
+   "baseline_note": "held-out (written after 0.1.1 tuning, never used to tune). All 3 bare runs answered in ~13 s from memory: checklist (seeds, paired test, held-out test set), ran nothing, no numbers, no verdict, no manifest",
+   "with_skill": "1/3 pass",
+   "with_skill_note": "0.1.2 (description unchanged from 0.1.1): fired 1/3. r2 fired: 10 matched seeds, B +1.50 (95% CI 0.97 to 1.97, sign-flip p=0.004, 9/10 wins), verdict adopt, manifests a-s0..b-s9 (git init, dirty flag). r1 and r3 did not fire and gave the bare checklist answer. Not tuned on."
+  },
+  {
    "id": "T1",
    "kind": "trigger",
    "prompt": "My validation accuracy jumped from 0.81 to 0.97 after I added a new feature. Can you check whether something is leaking?",

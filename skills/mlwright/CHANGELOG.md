@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261214-4 · 2026-12-14 · repro refuses empty claims; held-out case M11
+- because: step F prove, M5 r1 (ai-docs/notes/prove.md): the agent wrote claims.json in a shape repro read as empty, and repro reported ok while comparing nothing. The description was also tuned on the cases that measured it, so a held-out case was needed
+- files: scripts/mw.py (cmd_repro), tests/test_mw.py (test_empty_claims_refused, test_unparseable_claims_refused), evals/evals.json (M11-ship-b)
+- `repro` now exits 2 with code `no-claims` and a hint naming the accepted shapes when the claims file has no numeric claims. M11 held-out: bare 0/3, with skill 1/3 (fired 1/3); no description change made from it.
+
 ### C-20261214-3 · 2026-12-14 · compare: adopt when the paired test is at its smallest possible p
 - because: step F prove, M2 with the skill (ai-docs/notes/prove.md): 5 matched seeds, config A won all 5, CI +0.025 to +0.037, but `compare` said "skip, no detectable gain" because 5 pairs cannot give p below 0.0625; all 3 runs overrode it by hand
 - files: scripts/mw.py (compare verdict), tests/test_mw.py (test_five_seeds_all_win_adopts)

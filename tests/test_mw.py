@@ -242,6 +242,27 @@ class Repro(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(o["deviations"], ["2 epochs fewer"])
 
+    def test_empty_claims_refused(self):
+        got = os.path.join(self.d, "g.json")
+        write(got, json.dumps({"acc": 0.9, "deviations": ["none"]}))
+        for body in ({"paper": "x", "table": [{"metric": "acc", "score": 0.9}]}, {"claims": []}, {}):
+            claims = os.path.join(self.d, "c.json")
+            write(claims, json.dumps(body))
+            code, o = run(["repro", claims, got], self.d)
+            self.assertEqual(code, 2)
+            self.assertFalse(o["ok"])
+            self.assertEqual(o["findings"][0]["code"], "no-claims")
+            self.assertTrue(o["findings"][0]["hint"])
+
+    def test_unparseable_claims_refused(self):
+        claims = os.path.join(self.d, "c.json")
+        write(claims, "{not json")
+        got = os.path.join(self.d, "g.json")
+        write(got, json.dumps({"acc": 0.9}))
+        code, o = run(["repro", claims, got], self.d)
+        self.assertEqual(code, 2)
+        self.assertFalse(o["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

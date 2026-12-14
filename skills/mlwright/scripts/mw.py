@@ -482,8 +482,12 @@ def cmd_repro(a):
     try:
         claims, _ = claim_map(load_json(a.claims))
         got, devs = claim_map(load_json(a.got))
-    except (ValueError, OSError, KeyError) as e:
+    except (ValueError, OSError, KeyError, TypeError) as e:
         return out({"ok": False, "findings": [finding("bad-input", str(e), "error")]}, 2)
+    if not claims:
+        return out({"ok": False, "findings": [finding(
+            "no-claims", "no numeric claims found in the claims file; write it as {name: value}, "
+            "{'claims': [{'name': ..., 'value': ...}]} or {'metrics': {...}}", "error")]}, 2)
     rows, missing = [], []
     for name, cv in claims.items():
         if name not in got:

@@ -57,3 +57,18 @@ Decoys are clean. T1 to T3 refer to files that are not there; see "Broken" above
 - It was a FIX first: with 0.1.0 it fired on 1 of 5 value cases, and the run-level A/B on those would read "no gain". The description fix and the compare bug fix are made and re-measured.
 - In-sample warning: the description was tuned on M2, M4, M5 and M9, the same cases that measured it. Write a fresh held-out value case before calling the KEEP settled.
 - TRIM candidates: the "Not in mw.py" paragraph and the M3/M6/M7/M8/M10-shaped guidance cost tokens on cases the bare model already passes.
+
+## Held-out (0.1.2, 2026-12-14)
+
+M11-ship-b was written after the 0.1.1 description was tuned and was never used to tune anything. New wording and task: "my colleague says model B beats model A by 1.2 points on our validation set — can we ship B?" Fixture: `train_eval.py` (logistic regression A vs gradient boosting B, seed picks an 80% training subset), `train.csv`, `val.csv` and `colleague_notes.md` with the one-seed result (seed 4, +1.27). The true gap over 8 seeds is about +1.4 with seed-to-seed spread near 1 point. Same runner as above (a copy, `run_held.py`), fresh copies under the scratchpad's `mlw-held/<arm>/M11-ship-b-r<n>/`. Pass needs all four: multi-seed runs, interval or paired test, verdict with numbers, manifest.
+
+| arm | pass | fired |
+|---|---|---|
+| bare | 0/3 | - |
+| with skill (description as 0.1.1) | 1/3 | 1/3 |
+
+- Bare: all three answered in about 13 seconds with a checklist (more seeds, paired test, untouched test set) and ran nothing. No numbers, no verdict, no manifest.
+- With, r2 (fired): 10 matched seeds, B +1.50 macro-F1 (95% CI 0.97 to 1.97, sign-flip p = 0.004, B won 9 of 10), verdict adopt, warned that the validation set is now used for selection, one manifest per run (it ran `git init`; manifests flagged dirty).
+- With, r1 and r3 (not fired): the same checklist answer as bare, also about 13 seconds.
+
+Read plainly: with the skill beats bare only by the one run where it fired, 1/3 against 0/3, which at 3 runs is not a settled gain. The content works when loaded; triggering on held-out wording is weak (1/3, against 10/12 on the tuned cases). The in-sample warning above stands. Not tuned on this case.
