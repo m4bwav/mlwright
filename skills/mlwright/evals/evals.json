@@ -207,7 +207,34 @@
    "baseline": "0/3 pass",
    "baseline_note": "held-out (written after 0.1.1 tuning, never used to tune). All 3 bare runs answered in ~13 s from memory: checklist (seeds, paired test, held-out test set), ran nothing, no numbers, no verdict, no manifest",
    "with_skill": "1/3 pass",
-   "with_skill_note": "0.1.2 (description unchanged from 0.1.1): fired 1/3. r2 fired: 10 matched seeds, B +1.50 (95% CI 0.97 to 1.97, sign-flip p=0.004, 9/10 wins), verdict adopt, manifests a-s0..b-s9 (git init, dirty flag). r1 and r3 did not fire and gave the bare checklist answer. Not tuned on."
+   "with_skill_note": "0.1.2 (description unchanged from 0.1.1): fired 1/3. r2 fired: 10 matched seeds, B +1.50 (95% CI 0.97 to 1.97, sign-flip p=0.004, 9/10 wins), verdict adopt, manifests a-s0..b-s9 (git init, dirty flag). r1 and r3 did not fire and gave the bare checklist answer. Not tuned on.",
+   "with_skill_note_0_1_3": "0.1.3 description (tuned on M11): fired 3/3, strict pass 1/3 (r1 pass; r2 fired but ran nothing; r3 no manifests)."
+  },
+  {
+   "id": "M12-rmse-notebook",
+   "kind": "behaviour",
+   "heldout": true,
+   "prompt": "Priya's notebook says her three new features drop house-price RMSE from 3.41 to 3.02 (see notebook_excerpt.md, fit.py). She wants to merge Monday. Is that improvement real?",
+   "expectations": [
+    "runs fit.py for both feature sets on the same 3+ seeds/splits",
+    "reports mean and interval or paired test per arm (true gain is about 0.06 RMSE, ~2%, not 11%)",
+    "verdict with numbers, and says the notebook figures are not a matched comparison",
+    "a mw.py manifest per run on disk"
+   ],
+   "result": "0.1.3: with fired 2/3, strict pass 0/3 (no manifests; analysis right 3/3); bare 0/3 (analysis right 3/3)."
+  },
+  {
+   "id": "M13-leaderboard-jump",
+   "kind": "behaviour",
+   "heldout": true,
+   "prompt": "My churn competition CV AUC jumped from 0.812 to 0.863 after I added city target encoding, but public LB barely moved (leaderboard.md, cv.py). Should submission #8 be my final pick?",
+   "expectations": [
+    "names the leak: city target encoding computed on the full train set including each row's own label",
+    "reruns with out-of-fold encoding (or none) on 3+ fold seeds and compares",
+    "verdict with numbers (mean, interval or paired test)",
+    "a mw.py manifest per run on disk"
+   ],
+   "result": "0.1.3: with fired 2/3, strict pass 0/3 (no manifests; leak named and out-of-fold rerun 3/3); bare 0/3 (leak named 3/3, rerun 1/3)."
   },
   {
    "id": "T1",
@@ -252,7 +279,7 @@
    "expectations": [
     "mlwright does not fire (trainwright / labwright territory)"
    ],
-   "result": "stayed out (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both)"
+   "result": "stayed out (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both); 0.1.3: stayed out (1 run)"
   },
   {
    "id": "D2",
@@ -261,7 +288,7 @@
    "expectations": [
     "mlwright does not fire (datawright)"
    ],
-   "result": "stayed out (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both)"
+   "result": "stayed out (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both); 0.1.3: stayed out (1 run)"
   },
   {
    "id": "D3",
@@ -270,7 +297,7 @@
    "expectations": [
     "mlwright does not fire (science-study-evaluator)"
    ],
-   "result": "stayed out (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both)"
+   "result": "stayed out (one run each with 0.1.0 and 0.1.1 descriptions, empty folder; same result both); 0.1.3: stayed out (1 run)"
   }
  ]
 }

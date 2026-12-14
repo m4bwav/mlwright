@@ -72,3 +72,18 @@ M11-ship-b was written after the 0.1.1 description was tuned and was never used 
 - With, r1 and r3 (not fired): the same checklist answer as bare, also about 13 seconds.
 
 Read plainly: with the skill beats bare only by the one run where it fired, 1/3 against 0/3, which at 3 runs is not a settled gain. The content works when loaded; triggering on held-out wording is weak (1/3, against 10/12 on the tuned cases). The in-sample warning above stands. Not tuned on this case.
+
+## Trigger breadth (0.1.3, 2026-12-14)
+
+M12-rmse-notebook (notebook claims RMSE 3.41 to 3.02 from new features; true matched gain about 0.06) and M13-leaderboard-jump (CV AUC 0.812 to 0.863 from city target encoding computed on the full train set, a leak) were written before the description edit and not looked at while editing. M11 was used as tuning. Description rewritten to name situations (a colleague says B beats A, a metric someone reports, a score that jumped, ship or switch, how good is it) and to say "load before answering, even from memory". Runner: scratchpad `mlw-held/run_held.py`; firing graded from an actual Skill tool_use naming mlwright (`grade.py`; the old substring check could count the init event). Strict pass = all four expectations, manifest included.
+
+| case | arm | fired | strict pass | analysis right (multi-seed or matched rerun, interval, verdict) |
+|---|---|---|---|---|
+| M11 (tuning) | with 0.1.3 | 3/3 | 1/3 | 2/3 (r2 fired, then said the code was missing and ran nothing; r3 no manifests) |
+| M12 | with | 2/3 | 0/3 | 3/3 (10-30 matched splits, gain ~0.05-0.08 with CI, notebook figures unmatched) |
+| M12 | bare | - | 0/3 | 3/3 (same finding, 200-split reruns) |
+| M13 | with | 2/3 | 0/3 | 3/3 (leak named, out-of-fold rerun on 5 seeds, real gain ~0.003-0.004 AUC) |
+| M13 | bare | - | 0/3 | 1/3 reran; all 3 named the leak |
+| D1-D3 | with | 0/3 | stayed out | - |
+
+Read plainly: firing on unseen wording rose from 1/3 (M11 on 0.1.2) to 2/3 on each fresh case, decoys stay out. But no run on M12 or M13, fired or not, wrote a mw.py manifest, so strict pass is 0/3 with and without, and the bare model already does the matched rerun when the fixture makes the flaw visible. The value gap on these cases is the record, not the analysis; rule 2 (manifest before quoting) is not being followed once the skill loads. Next: make the manifest step harder to skip, not the description.

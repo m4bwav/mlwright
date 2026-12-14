@@ -1,6 +1,6 @@
 ---
 name: mlwright
-description: "Load before answering whether an ML model, run or result can be trusted, even when you could answer from memory: it runs the seeds and leaves checkable records via mw.py (run manifest with commit, config and data hashes; multi-seed compare with bootstrap CI, paired test and adopt/skip verdict; paper repro table with tolerance). Use on 'how good is this model', 'is config A better, should I switch', 'compare these runs', 'reproduce this paper', 'why does the rerun differ', 'I tuned on the test set', 'set up an experiment'. Not for training mechanics (trainwright), data profiling or splits (datawright), or judging others' papers (science-study-evaluator)."
+description: "Load before answering, even from memory, whether an ML result holds up: a colleague says model B beats A, a metric someone reports, a score that jumped, can we ship or switch to this model, how good is it. It reruns both sides on several seeds and leaves checkable records via mw.py (run manifest, multi-seed compare with CI and adopt/skip verdict, paper repro table). Also 'reproduce this paper', 'why does the rerun differ', 'I tuned on the test set'. Not for training mechanics (trainwright), data profiling or splits (datawright), or judging others' papers (science-study-evaluator)."
 ---
 
 # mlwright

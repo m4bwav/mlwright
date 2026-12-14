@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261214-5 · 2026-12-14 · description names user situations
+- because: held-out M11 fired 1/3 on 0.1.2 (ai-docs/notes/prove.md).
+- files: SKILL.md (description), evals/evals.json (M12, M13).
+Description lists concrete situations and says to load before answering from memory. Fired M11 3/3, M12 2/3, M13 2/3; decoys 0/3.
+
 ### C-20261214-4 · 2026-12-14 · repro refuses empty claims; held-out case M11
 - because: step F prove, M5 r1 (ai-docs/notes/prove.md): the agent wrote claims.json in a shape repro read as empty, and repro reported ok while comparing nothing. The description was also tuned on the cases that measured it, so a held-out case was needed
 - files: scripts/mw.py (cmd_repro), tests/test_mw.py (test_empty_claims_refused, test_unparseable_claims_refused), evals/evals.json (M11-ship-b)
