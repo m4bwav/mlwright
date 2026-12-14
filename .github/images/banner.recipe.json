@@ -1,0 +1,15 @@
+{
+  "mlwright": "banner",
+  "route": "local image model",
+  "model": "Z-Image Turbo (z_image_turbo_bf16), qwen_3_4b, ae; 9 steps res_multistep cfg 1",
+  "prompt": "Wide cinematic banner of a tidy laboratory workbench at night: a glowing monitor shows several overlapping line charts with shaded confidence bands, beside it a stack of neat paper run logs with tick boxes, a brass balance scale weighing two small glass cubes, deep teal shadows and warm amber lamp light, painterly detailed illustration, calm orderly composition, plenty of empty space, no lettering, no text, no readable numbers, no logos",
+  "seed": 71001,
+  "size": {
+    "w": 1536,
+    "h": 640
+  },
+  "candidates": [
+    71001,
+    71002
+  ]
+}
