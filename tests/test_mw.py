@@ -264,5 +264,52 @@ class Repro(unittest.TestCase):
         self.assertFalse(o["ok"])
 
 
+class RunVerb(unittest.TestCase):
+    """mw.py run: one call runs every seed and writes a manifest each, in or out of git."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        write(os.path.join(self.d, "fit.py"),
+              "import sys, json\nf, s = sys.argv[1], int(sys.argv[2])\n"
+              "print('noise line')\nprint(json.dumps({'rmse': 3.0 - (0.1 if f == 'plus' else 0) + s * 0.01}))\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def arm(self, name, extra=()):
+        return run(["run", "--arm", name, "--seeds", "0-3", "--metric", "rmse", "--out", "exp/runs"] + list(extra)
+                   + ["--", sys.executable, "fit.py", name, "{seed}"], self.d)
+
+    def test_run_writes_manifests_outside_git_then_compare(self):
+        code, o = self.arm("base")
+        self.assertEqual(code, 0, o)
+        self.assertEqual(o["n"], 4)
+        self.assertIn("no-git", [f["code"] for f in o["findings"]])
+        m = rj(os.path.join(self.d, "exp", "runs", "base-s2.json"))
+        self.assertAlmostEqual(m["metrics"]["rmse"], 3.02)
+        self.assertIsNone(m["config"])
+        self.assertEqual([c["path"] for c in m["code"]], ["fit.py"])
+        self.assertEqual(self.arm("plus")[0], 0)
+        runs = [os.path.join("exp", "runs", f) for f in sorted(os.listdir(os.path.join(self.d, "exp", "runs")))]
+        code, o = run(["compare"] + runs + ["--metric", "rmse", "--baseline", "base", "--lower-better"], self.d)
+        self.assertEqual(code, 0, o)
+        self.assertNotIn("no-manifest", [f["code"] for f in o["findings"]])
+
+    def test_run_refuses_without_seed_slot_and_missing_metric(self):
+        code, o = run(["run", "--arm", "a", "--seeds", "0-2", "--metric", "rmse", "--out", "r", "--",
+                       sys.executable, "fit.py", "a", "1"], self.d)
+        self.assertEqual((code, o["findings"][0]["code"]), (2, "no-seed-slot"))
+        code, o = run(["run", "--arm", "a", "--seeds", "0,1", "--metric", "auc", "--out", "r", "--",
+                       sys.executable, "fit.py", "a", "{seed}"], self.d)
+        self.assertEqual((code, o["findings"][0]["code"]), (2, "no-metric"))
+
+    def test_compare_flags_runs_json_without_manifests(self):
+        recs = [{"arm": a, "seed": s, "metrics": {"auc": 0.8 + (0.01 if a == "b" else 0) + s / 1000}}
+                for a in "ab" for s in range(3)]
+        write(os.path.join(self.d, "runs.json"), json.dumps(recs))
+        code, o = run(["compare", "runs.json", "--metric", "auc", "--baseline", "a"], self.d)
+        self.assertIn("no-manifest", [f["code"] for f in o["findings"]])
+
+
 if __name__ == "__main__":
     unittest.main()

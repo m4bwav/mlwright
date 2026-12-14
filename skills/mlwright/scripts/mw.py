@@ -4,7 +4,9 @@
 Verbs (all print JSON with findings and hints):
   new <dir> --question Q          experiment folder + spec.json template
   lock <dir>                      stamp spec sha256; later commands warn spec-changed
-  manifest write --cmd C --config F --seed N [--data F ...] [--metric k=v ...] --out runs/<id>.json
+  run --arm A --seeds 0-4 --metric M --out DIR -- CMD {seed}
+                                  run CMD once per seed, read M from its output, write a manifest each
+  manifest write --cmd C [--config F] --seed N [--data F ...] [--metric k=v ...] --out runs/<id>.json
   manifest verify <manifest>      re-hash config/data, compare commit; exit 1 on drift
   manifest diff <a> <b>           what differs between two runs
   compare <manifests... | runs.json> --metric M
@@ -17,11 +19,13 @@ Exit codes: 0 ok, 1 drift / failed check, 2 refused (bad input, dirty tree, too 
 import argparse
 import datetime
 import hashlib
+import io
 import json
 import math
 import os
 import platform
 import random
+import re
 import subprocess
 import sys
 
@@ -190,7 +194,7 @@ def cmd_manifest_write(a):
                    "writes the manifest but marks it dirty (not reproducible from the commit)", "error")]}, 2)
     elif dirty:
         fs.append(finding("dirty-run", "uncommitted changes were in the tree; this run cannot be rebuilt from the commit"))
-    if not os.path.isfile(a.config):
+    if a.config and not os.path.isfile(a.config):
         return out({"ok": False, "findings": [finding("file-missing", "config not found", "error", path=a.config)]}, 2)
     data = []
     for p in a.data or []:
@@ -214,7 +218,8 @@ def cmd_manifest_write(a):
         "cmd": a.cmd,
         "seed": a.seed,
         "git": {"commit": commit, "dirty": bool(dirty) if commit else None, "repo": os.path.abspath(repo) if a.abs_paths else None},
-        "config": {"path": a.config, "sha256": sha256_file(a.config)},
+        "config": {"path": a.config, "sha256": sha256_file(a.config)} if a.config else None,
+        "code": code_files(a.cmd),
         "data": data,
         "metrics": metrics,
         "env": {"python": platform.python_version(), "platform": platform.platform(),
@@ -367,8 +372,106 @@ def load_records(paths, metric):
             if metric not in mets:
                 raise KeyError("%s: run %s has no metric %r" % (p, it.get("id", "?"), metric))
             recs.append({"arm": it.get("arm") or "default", "seed": it.get("seed"),
-                         "value": float(mets[metric]), "id": it.get("id")})
+                         "value": float(mets[metric]), "id": it.get("id"),
+                         "manifest": "schema_version" in it})
     return recs
+
+
+def code_files(cmd):
+    """sha256 of files named in the command (the script), so a run outside git still pins its code."""
+    res = []
+    for t in (cmd or "").replace('"', " ").replace("'", " ").split():
+        if os.path.isfile(t) and os.path.getsize(t) < (50 << 20):
+            res.append({"path": t, "sha256": sha256_file(t)})
+    return res
+
+
+def parse_seeds(text):
+    seeds = []
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part[1:]:
+            lo, hi = part[0] + part[1:].split("-", 1)[0], part[1:].split("-", 1)[1]
+            seeds += list(range(int(lo), int(hi) + 1))
+        else:
+            seeds.append(int(part))
+    return seeds
+
+
+METRIC_RE = r"\b%s\b\s*[=:]\s*(-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?)"
+
+
+def read_metric(stdout, name):
+    """Last JSON line holding `name`, else the last `name=v` or `name: v` in the output."""
+    for line in reversed(stdout.splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(obj, dict):
+                src = obj.get("metrics") if isinstance(obj.get("metrics"), dict) else obj
+                if name in src:
+                    return float(src[name])
+    hits = re.findall(METRIC_RE % re.escape(name), stdout)
+    if hits:
+        return float(hits[-1])
+    raise ValueError("metric %r not found in the command output; print it as JSON or %s=value" % (name, name))
+
+
+def cmd_run(a):
+    cmd = list(a.command)
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    if not cmd:
+        return out({"ok": False, "findings": [finding("no-command", "put the command after --, with {seed} where "
+                   "the seed goes", "error")]}, 2)
+    if not any("{seed}" in t for t in cmd):
+        return out({"ok": False, "findings": [finding("no-seed-slot", "put {seed} in the command so each run "
+                   "gets its seed", "error")]}, 2)
+    try:
+        seeds = parse_seeds(a.seeds)
+    except ValueError:
+        return out({"ok": False, "findings": [finding("bad-seeds", "use 0-4 or 0,1,2", "error")]}, 2)
+    commit, dirty = git_state(a.repo or os.getcwd())
+    if commit and dirty and not a.allow_dirty:
+        return out({"ok": False, "findings": [finding("dirty-tree", "commit the changes first; --allow-dirty "
+                   "writes the manifests but marks them dirty", "error")]}, 2)
+    runs, fs = [], []
+    for s_ in seeds:
+        argv = [t.replace("{seed}", str(s_)) for t in cmd]
+        line = subprocess.list2cmdline(argv) if os.name == "nt" else " ".join(argv)
+        r = subprocess.run(argv, capture_output=True, text=True)
+        if r.returncode != 0:
+            return out({"ok": False, "runs": runs, "findings": [finding(
+                "run-failed", "command failed on seed %d" % s_, "error", stderr=(r.stderr or "")[-800:])]}, 2)
+        try:
+            vals = {m: read_metric(r.stdout or "", m) for m in a.metric}
+        except ValueError as e:
+            return out({"ok": False, "runs": runs, "findings": [finding(
+                "no-metric", str(e), "error", stdout=(r.stdout or "")[-800:])]}, 2)
+        mpath = os.path.join(a.out, "%s-s%d.json" % (a.arm, s_))
+        ns = argparse.Namespace(cmd=line, config=a.config, seed=s_, data=a.data,
+                                metric=["%s=%r" % kv for kv in vals.items()], out=mpath, arm=a.arm, id=None,
+                                status="ok", repo=a.repo, allow_dirty=True, force=a.force, abs_paths=False)
+        buf, old = io.StringIO(), sys.stdout
+        sys.stdout = buf
+        try:
+            code = cmd_manifest_write(ns)
+        finally:
+            sys.stdout = old
+        res = json.loads(buf.getvalue())
+        if code != 0:
+            return out({"ok": False, "runs": runs, "findings": res.get("findings", [])}, code)
+        for f in res.get("findings", []):
+            if f["code"] not in [x["code"] for x in fs]:
+                fs.append(f)
+        runs.append({"seed": s_, "manifest": mpath, "id": res.get("id"), "metrics": vals})
+    return out({"ok": True, "arm": a.arm, "n": len(runs), "runs": runs, "findings": fs,
+                "next": "mw.py compare %s/*.json --metric %s --baseline <arm>" % (a.out, a.metric[0])})
 
 
 def cmd_compare(a):
@@ -376,6 +479,7 @@ def cmd_compare(a):
         recs = load_records(a.inputs, a.metric)
     except (KeyError, ValueError, OSError) as e:
         return out({"ok": False, "findings": [finding("bad-input", str(e), "error")]}, 2)
+    unpinned = sum(1 for r in recs if not r.get("manifest"))
     arms = []
     for r in recs:
         if r["arm"] not in arms:
@@ -405,6 +509,10 @@ def cmd_compare(a):
     cmap = {r["seed"]: r["value"] for r in by[cand] if r["seed"] is not None}
     matched = sorted(set(bmap) & set(cmap), key=str)
     fs = []
+    if unpinned:
+        fs.append(finding("no-manifest", "%d of %d runs have no manifest, so their numbers cannot be checked; "
+                          "rerun them with `mw.py run` (writes one per seed) and compare the manifests"
+                          % (unpinned, len(recs))))
     av, cv = [r["value"] for r in by[base]], [r["value"] for r in by[cand]]
     if len(matched) >= 3:
         diffs = [cmap[s] - bmap[s] for s in matched]
@@ -538,7 +646,7 @@ def build():
     ms = m.add_subparsers(dest="mverb", required=True)
     w = ms.add_parser("write")
     w.add_argument("--cmd", required=True, help="the exact command that produced the run")
-    w.add_argument("--config", required=True)
+    w.add_argument("--config", help="config file to hash (optional; files named in --cmd are hashed anyway)")
     w.add_argument("--seed", required=True, type=int)
     w.add_argument("--data", nargs="*", default=[])
     w.add_argument("--metric", nargs="*", default=[], help="k=v pairs")
@@ -560,6 +668,19 @@ def build():
     d.add_argument("a")
     d.add_argument("b")
     d.set_defaults(fn=cmd_manifest_diff)
+
+    p = sub.add_parser("run", help="run a command per seed and write a manifest each")
+    p.add_argument("--arm", required=True)
+    p.add_argument("--seeds", required=True, help="0-4 or 0,1,2")
+    p.add_argument("--metric", required=True, nargs="+", help="metric name(s) to read from the output")
+    p.add_argument("--out", required=True, help="folder for the manifests, e.g. exp/<slug>/runs")
+    p.add_argument("--config")
+    p.add_argument("--data", nargs="*", default=[])
+    p.add_argument("--repo")
+    p.add_argument("--allow-dirty", action="store_true")
+    p.add_argument("--force", action="store_true")
+    p.add_argument("command", nargs=argparse.REMAINDER, help="-- CMD with {seed}")
+    p.set_defaults(fn=cmd_run)
 
     c = sub.add_parser("compare", help="compare arms across seeds")
     c.add_argument("inputs", nargs="+", help="manifests or a runs.json list of {arm, seed, metrics}")

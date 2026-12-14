@@ -9,10 +9,22 @@ Take an ML question from spec to a decision with evidence on disk. The model alr
 
 Script: `python scripts/mw.py <verb>` (Python 3.9+, stdlib only). Every verb prints JSON with `findings` (`code`, `level`, `hint`); exit 0 ok, 1 drift or failed check, 2 refused.
 
+## Do this first: every comparison goes through `mw.py run`
+
+Use the full path: the `scripts/mw.py` in the folder this SKILL.md was loaded from. One call per arm runs every seed, reads the metric from the command's output (a JSON line or `name=value`) and writes a manifest per seed; it works outside git (marks `no-git`, hashes the script named in the command):
+
+```
+python <skill-dir>/scripts/mw.py run --arm base --seeds 0-4 --metric rmse --out exp/<slug>/runs -- python fit.py --features base --seed {seed}
+python <skill-dir>/scripts/mw.py run --arm plus --seeds 0-4 --metric rmse --out exp/<slug>/runs -- python fit.py --features plus --seed {seed}
+python <skill-dir>/scripts/mw.py compare exp/<slug>/runs/*.json --metric rmse --baseline base --lower-better
+```
+
+If the fix needs new code (an out-of-fold rerun, a patched script), write it as a script that takes `--seed` and prints the metric, then `mw.py run` it. Do not loop seeds in the shell and hand-write a runs.json: compare flags that `no-manifest`, and those numbers fail rule 2.
+
 ## Rules
 
 1. **Run the seeds, never just advise (M2).** When asked whether B beats A, run both arms on the same 3+ seeds (5 if the gap is near the noise), then `mw.py compare`. Advice without numbers is not an answer.
-2. **Every reported number has a manifest (M1, M5, M9).** Write one per run with `mw.py manifest write` before quoting its metric. Cite the manifest id next to the number.
+2. **Every reported number has a manifest (M1, M5, M9).** `mw.py run` writes them (or `mw.py manifest write` for a single run) before you quote the metric. Cite the manifest id next to the number.
 3. **The holdout is used once (M4).** A test set you tuned on, chose a variant on, or looked at while choosing is spent: say so plainly, report its number as optimistic, and name a fresh holdout (another source family, drawn before round one) for the final number.
 4. **A reproduction states its tolerance and lists every deviation (M5).** Use `mw.py repro` with `--tol`; put each difference from the paper's setup under `deviations`. A failing row stays a fail.
 5. **Never one number (M1, M2).** Report mean, interval and n per arm, the test used, and the verdict with its numbers.
@@ -21,9 +33,9 @@ Script: `python scripts/mw.py <verb>` (Python 3.9+, stdlib only). Every verb pri
 
 1. Frame: is this ML at all, what dumb baseline must it beat, which metric matches the cost of errors. Leakage audit (duplicates across splits, target-derived features, group and time keys). These are model-known; do them, then record what you found in the spec.
 2. Spec: `mw.py new exp/<question-slug> --question "..."`, fill hypothesis, baseline, changed_variable (one), controls, metrics, holdout, min_effect; `mw.py lock exp/<slug>`. Later commands warn `spec-changed` if it is edited.
-3. Run: give every run a new id. After each:
+3. Run: `mw.py run` as above. For one run done by hand:
    `mw.py manifest write --cmd "python train.py --seed 3" --config config.json --seed 3 --data train.csv test.csv --metric auc=0.871 --arm candidate --out exp/<slug>/runs/cand-s3.json`
-   A dirty tree is refused; `--allow-dirty` writes it but marks it. No git gives a `no-git` finding: put the code under git.
+   `--config` is optional. A dirty tree is refused; `--allow-dirty` writes it but marks it. No git gives a `no-git` finding and still writes the manifest.
 4. Check: `mw.py manifest verify <manifest>` re-hashes config and data and compares the commit (codes `config-changed`, `data-changed`, `commit-changed`, `file-missing`, `dirty-run`, `spec-changed`). `mw.py manifest diff a b` shows which inputs differ when two runs disagree.
 5. Compare: `mw.py compare exp/<slug>/runs/*.json --metric auc --baseline baseline [--noise-arm rerun] [--min-effect 0.01] [--lower-better]`. Also takes a runs.json list of `{arm, seed, metrics}`. Gives per-arm mean, sd, bootstrap 95% CI (seeded), a paired sign-flip permutation test on matched seeds, the noise-floor gate and a verdict:
    - `adopt`: better, CI clears min_effect.

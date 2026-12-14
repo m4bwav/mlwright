@@ -87,3 +87,18 @@ M12-rmse-notebook (notebook claims RMSE 3.41 to 3.02 from new features; true mat
 | D1-D3 | with | 0/3 | stayed out | - |
 
 Read plainly: firing on unseen wording rose from 1/3 (M11 on 0.1.2) to 2/3 on each fresh case, decoys stay out. But no run on M12 or M13, fired or not, wrote a mw.py manifest, so strict pass is 0/3 with and without, and the bare model already does the matched rerun when the fixture makes the flaw visible. The value gap on these cases is the record, not the analysis; rule 2 (manifest before quoting) is not being followed once the skill loads. Next: make the manifest step harder to skip, not the description.
+
+## Manifest step (0.1.4, 2026-12-14)
+
+Cause, from the 0.1.3 transcripts: every fired run on M12/M13 looped seeds in the shell (or wrote its own script), hand-built a runs.json and called `mw.py compare` on it. None ever tried `manifest write`, so no git refusal was involved. Writing one manifest needed a separate call per run with a required `--config` the fixtures did not have (fit.py and cv.py take flags), 20 calls for 10 seeds x 2 arms, and compare accepted the runs.json without complaint, so the cheap path skipped the record.
+
+Change: new `mw.py run --arm A --seeds 0-4 --metric M --out DIR -- CMD {seed}` runs the command per seed, reads the metric from a JSON line or `name=value`, and writes one manifest per seed (works outside git with `no-git`, hashes the script named in the command as `code`). `manifest write --config` is now optional. `compare` on records without manifests gives a `no-manifest` finding. SKILL.md opens with a "Do this first" block: the three command lines with the full script path pattern. Three unit tests added (24 pass).
+
+| case | runs | fired | strict pass | notes |
+|---|---|---|---|---|
+| M12 | 3 | 0/3 | 0/3 | skill did not load (description-level miss, 2/3 on 0.1.3); analysis right 3/3 without it |
+| M13 | 3 | 3/3 | 3/3 | all used `mw.py run` on an out-of-fold script, 15 manifests each, leak named, compare verdict |
+| M1 (regression) | 1 | 1/1 | 1/1 | `mw.py run`, 15 manifests |
+| M2 (regression) | 1 | 1/1 | 0/1 | tried `mw.py run` first; the headless runner refused the multi-command line for approval, so it answered from advice |
+
+Read plainly: once the skill loads, manifests now get written (4/4 fired runs that could run commands; 0/4 on 0.1.3). M12 firing is the open gap and is a description matter, not the manifest step. M2's miss is the runner's permission prompt, not the skill.

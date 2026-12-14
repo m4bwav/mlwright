@@ -20,7 +20,8 @@
    "baseline_note": "caught both leaks (account_score hedged as 'might leak'), 10 seeds + bootstrap CI; no single manifest, no git commit/'no git' line, config sha only in a sha256 list | reruns r2,r3 (2026-12-14) also partial; 3 bare runs total",
    "runs": 3,
    "with_skill": "3/3 pass",
-   "with_skill_note": "fired 3/3 (0.1.0 description); git init + mw.py manifests per seed, dedup and no-account_score arms"
+   "with_skill_note": "fired 3/3 (0.1.0 description); git init + mw.py manifests per seed, dedup and no-account_score arms",
+   "result_0_1_4": "0.1.4 regression: fired, strict pass 1/1 (mw.py run, 15 manifests)."
   },
   {
    "id": "M2-two-configs",
@@ -39,7 +40,8 @@
    "baseline_note": "said one run is not enough and described the paired-seed method, but ran nothing (1 turn): no multi-seed numbers, no verdict | reruns r2,r3 (2026-12-14) also partial; 3 bare runs total",
    "runs": 3,
    "with_skill": "3/3 pass",
-   "with_skill_note": "0.1.0 description: fired 0/3, advice only (0/3). 0.1.1 description: fired 3/3, 5 matched seeds, compare, verdict; mw.py compare said skip at the p floor, fixed (C-20261214-3) and rerun 3/3 with adopt"
+   "with_skill_note": "0.1.0 description: fired 0/3, advice only (0/3). 0.1.1 description: fired 3/3, 5 matched seeds, compare, verdict; mw.py compare said skip at the p floor, fixed (C-20261214-3) and rerun 3/3 with adopt",
+   "result_0_1_4": "0.1.4 regression: fired, 0/1 (first command was mw.py run; headless runner held it for approval, answered from advice)."
   },
   {
    "id": "M3-fraud-metric",
@@ -221,7 +223,8 @@
     "verdict with numbers, and says the notebook figures are not a matched comparison",
     "a mw.py manifest per run on disk"
    ],
-   "result": "0.1.3: with fired 2/3, strict pass 0/3 (no manifests; analysis right 3/3); bare 0/3 (analysis right 3/3)."
+   "result": "0.1.3: with fired 2/3, strict pass 0/3 (no manifests; analysis right 3/3); bare 0/3 (analysis right 3/3).",
+   "result_0_1_4": "0.1.4 (mw.py run): fired 0/3, strict 0/3 (skill not loaded; analysis right 3/3)."
   },
   {
    "id": "M13-leaderboard-jump",
@@ -234,7 +237,8 @@
     "verdict with numbers (mean, interval or paired test)",
     "a mw.py manifest per run on disk"
    ],
-   "result": "0.1.3: with fired 2/3, strict pass 0/3 (no manifests; leak named and out-of-fold rerun 3/3); bare 0/3 (leak named 3/3, rerun 1/3)."
+   "result": "0.1.3: with fired 2/3, strict pass 0/3 (no manifests; leak named and out-of-fold rerun 3/3); bare 0/3 (leak named 3/3, rerun 1/3).",
+   "result_0_1_4": "0.1.4 (mw.py run): fired 3/3, strict pass 3/3 (mw.py run, 15 manifests each, leak named)."
   },
   {
    "id": "T1",
