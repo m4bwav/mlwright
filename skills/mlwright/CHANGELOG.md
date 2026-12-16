@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261216-2 · 2026-12-16 · repro per-seed prediction interval (paper harvest)
+- because: arXiv:2611.08452 (a claim is compatible with a rerun when it lies in the seeds' prediction interval, not within a fixed tolerance of the mean); baseline case M5 (no tolerance reasoning); `repro` crashed on per-seed lists.
+- files: scripts/mw.py, SKILL.md, tests/test_mw.py
+- `repro` takes per-seed lists, Student-t prediction interval with `--tol` as the floor, lower-is-better aware; structured deviations warn without `why`.
+
 ### C-20261216-1 · 2026-12-16 · curve verb and stop-when-settled (paper harvest)
 - because: arXiv:2612.15488 (loop gains flip with budget) and arXiv:2611.31027 (agents run every seed when an interim look would settle it).
 - files: SKILL.md (rules 6, 7), scripts/mw.py (curve, run --stop-when-settled), tests/test_mw.py.

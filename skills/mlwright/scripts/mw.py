@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # harvestwright: paper 2612.15488 https://arxiv.org/abs/2612.15488 tier - 2026-12-16 (curve: best-so-far vs compute, crossover, iso-score efficiency)
 # harvestwright: paper 2611.31027 https://arxiv.org/abs/2611.31027 tier - 2026-12-16 (run --stop-when-settled: fixed interim looks, Bonferroni t-interval)
+# changed: harvestwright: 2611.08452 https://arxiv.org/abs/2611.08452 tier - 2026-12-16 (repro: per-seed lists, Student-t prediction interval, structured deviations)
 """mw.py: experiment records for ML work. Python 3.9+, standard library only.
 
 Verbs (all print JSON with findings and hints):
@@ -17,8 +18,10 @@ Verbs (all print JSON with findings and hints):
                                   per-arm mean, sd, bootstrap CI, paired sign-flip test, verdict
   curve <records...> --metric M --cost-key C [--baseline iid]
                                   best-so-far score vs compute per arm, crossover budgets, efficiency
-  repro <claims.json> <got.json> --tol 0.05
-                                  claimed vs got table with relative tolerance
+  repro <claims.json> <got.json> --tol 0.05 [--level 0.95] [--lower-better m1,m2]
+                                  claimed vs got table; a per-seed list in got.json passes when the
+                                  claim lies in the Student-t prediction interval of the seeds
+                                  (half-width floored at tol x |claimed|; arXiv:2611.08452)
 
 Exit codes: 0 ok, 1 drift / failed check, 2 refused (bad input, dirty tree, too few seeds).
 """
@@ -827,14 +830,63 @@ def cmd_curve(a):
 
 # ---------- repro ----------
 
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _numlist(v):
+    return isinstance(v, list) and len(v) > 0 and all(_num(x) for x in v)
+
+
 def claim_map(obj):
     if isinstance(obj, dict) and isinstance(obj.get("claims"), list):
         return {c["name"]: c["value"] for c in obj["claims"]}, obj.get("deviations")
     if isinstance(obj, dict) and isinstance(obj.get("metrics"), dict):
         return dict(obj["metrics"]), obj.get("deviations")
     if isinstance(obj, dict):
-        return {k: v for k, v in obj.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}, obj.get("deviations")
+        return {k: v for k, v in obj.items() if _num(v) or _numlist(v)}, obj.get("deviations")
     raise ValueError("expected {name: value}, {claims: [...]} or a manifest")
+
+
+# harvestwright: 2611.08452 https://arxiv.org/abs/2611.08452 tier - 2026-12-16
+LOWER_BETTER_HINTS = ("mae", "mse", "rmse", "loss", "error", "err", "perplexity", "ppl", "wer", "cer", "latency")
+
+
+def is_lower_better(name, explicit):
+    if explicit is not None:
+        return name in explicit
+    low = name.lower()
+    return any(re.search(r"(^|[^a-z])" + h + r"($|[^a-z])", low) for h in LOWER_BETTER_HINTS)
+
+
+def seed_interval(values, claimed, level, tol):
+    """Student-t prediction interval for one new seed: mean +- t(1-(1-level)/2, n-1) sd sqrt(1+1/n),
+    half-width floored at tol x |claimed| (arXiv:2611.08452 compatibility interval)."""
+    n = len(values)
+    m = sum(values) / n
+    sd = math.sqrt(sum((x - m) ** 2 for x in values) / (n - 1))
+    half = t_ppf(1 - (1 - level) / 2, n - 1) * sd * math.sqrt(1 + 1.0 / n)
+    floor = tol * abs(claimed) if claimed else tol
+    floored = half < floor
+    half = max(half, floor)
+    return m, sd, m - half, m + half, floored
+
+
+def check_deviations(devs):
+    """Structured deviations are {what, why, affects, kind}; warn on entries missing why."""
+    fs = []
+    if not isinstance(devs, list):
+        return fs
+    no_why = [d.get("what", "?") for d in devs if isinstance(d, dict) and not str(d.get("why") or "").strip()]
+    if no_why:
+        fs.append(finding("deviation-no-why", "give each deviation a 'why' (and 'affects', 'kind': execution, "
+                          "correctness or convenience) so a reader can judge whether it explains a gap",
+                          names=no_why))
+    bad_kind = [d.get("what", "?") for d in devs if isinstance(d, dict) and d.get("kind") not in
+                (None, "execution", "correctness", "convenience")]
+    if bad_kind:
+        fs.append(finding("deviation-bad-kind", "kind is one of execution, correctness, convenience", names=bad_kind))
+    return fs
 
 
 def cmd_repro(a):
@@ -847,6 +899,9 @@ def cmd_repro(a):
         return out({"ok": False, "findings": [finding(
             "no-claims", "no numeric claims found in the claims file; write it as {name: value}, "
             "{'claims': [{'name': ..., 'value': ...}]} or {'metrics': {...}}", "error")]}, 2)
+    lower = None if a.lower_better is None else set(x.strip() for x in a.lower_better.split(",") if x.strip())
+    if not 0 < a.level < 1:
+        return out({"ok": False, "findings": [finding("bad-level", "--level is a fraction such as 0.95", "error")]}, 2)
     rows, missing = [], []
     for name, cv in claims.items():
         if name not in got:
@@ -855,6 +910,28 @@ def cmd_repro(a):
                          "note": "not measured"})
             continue
         gv = got[name]
+        if isinstance(gv, list):
+            if not _numlist(gv):
+                rows.append({"name": name, "claimed": cv, "got": gv, "rel_diff": None, "pass": False,
+                             "note": "per-seed list must hold numbers only"})
+                continue
+            if len(gv) == 1:
+                gv = gv[0]
+            else:
+                lb = is_lower_better(name, lower)
+                m, sd, lo, hi, floored = seed_interval([float(x) for x in gv], float(cv), a.level, a.tol)
+                ok = lo <= float(cv) <= hi
+                note = "inside %g%% prediction interval of %d seeds" % (a.level * 100, len(gv))
+                if not ok:
+                    better = (float(cv) < lo) if lb else (float(cv) > hi)
+                    note = ("claim is better than the seeds support (overclaim)" if better
+                            else "claim is worse than the seeds (seeds beat the paper)")
+                rows.append({"name": name, "claimed": cv, "got": round(m, 6), "n": len(gv), "sd": round(sd, 6),
+                             "interval": [round(lo, 6), round(hi, 6)], "level": a.level,
+                             "floored_by_tol": floored, "direction": "lower-better" if lb else "higher-better",
+                             "rel_diff": round(abs(m - float(cv)) / (abs(float(cv)) or 1.0), 6),
+                             "pass": bool(ok), "note": note})
+                continue
         if isinstance(cv, int) and isinstance(gv, int) and not isinstance(cv, bool):
             ok, rd, note = cv == gv, (abs(gv - cv) / abs(cv) if cv else (0.0 if gv == cv else None)), "integer: exact match"
         else:
@@ -869,6 +946,7 @@ def cmd_repro(a):
     if not devs:
         fs.append(finding("no-deviations", "list every way your setup differs from the paper (data version, "
                           "epochs, hardware, library versions, upstream SHA) under 'deviations' in got.json"))
+    fs.extend(check_deviations(devs))
     failed = [r["name"] for r in rows if not r["pass"]]
     return out({"ok": not failed, "tolerance": a.tol, "rows": rows, "passed": len(rows) - len(failed),
                 "failed": len(failed), "missing": missing, "deviations": devs or [], "findings": fs,
@@ -966,10 +1044,14 @@ def build():
     cv.add_argument("--lower-better", action="store_true")
     cv.set_defaults(fn=cmd_curve)
 
-    r = sub.add_parser("repro", help="claimed vs got with tolerance")
+    r = sub.add_parser("repro", help="claimed vs got with tolerance or a per-seed prediction interval")
     r.add_argument("claims")
     r.add_argument("got")
-    r.add_argument("--tol", type=float, default=0.05, help="relative tolerance (integers must match exactly)")
+    r.add_argument("--tol", type=float, default=0.05, help="relative tolerance (integers must match exactly); "
+                   "with per-seed lists, the floor on the interval half-width as a fraction of |claimed|")
+    r.add_argument("--level", type=float, default=0.95, help="prediction interval level for per-seed lists")
+    r.add_argument("--lower-better", help="comma list of metrics where lower is better "
+                   "(default: guessed from names such as mae, rmse, loss, error)")
     r.set_defaults(fn=cmd_repro)
     return ap
 

@@ -1,3 +1,4 @@
+# changed: harvestwright: 2611.08452 https://arxiv.org/abs/2611.08452 tier - 2026-12-16 (repro per-seed interval tests)
 import json
 import os
 import shutil
@@ -262,6 +263,70 @@ class Repro(unittest.TestCase):
         code, o = run(["repro", claims, got], self.d)
         self.assertEqual(code, 2)
         self.assertFalse(o["ok"])
+
+
+class ReproSeeds(unittest.TestCase):
+    """repro with per-seed lists: Student-t prediction interval (arXiv:2611.08452)."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def _repro(self, claims, got, *extra):
+        c = os.path.join(self.d, "c.json")
+        g = os.path.join(self.d, "g.json")
+        write(c, json.dumps(claims))
+        write(g, json.dumps(got))
+        return run(["repro", c, g] + list(extra), self.d)
+
+    def test_reader_rows_flip(self):
+        code, o = self._repro({"acc": 0.800, "ret": 100.0},
+                              {"metrics": {"acc": [0.771, 0.770, 0.769, 0.771, 0.770], "ret": [70, 110, 85, 105, 90]},
+                               "deviations": ["none"]}, "--tol", "0.01")
+        r = {x["name"]: x for x in o["rows"]}
+        self.assertFalse(r["acc"]["pass"])
+        self.assertIn("overclaim", r["acc"]["note"])
+        self.assertTrue(r["ret"]["pass"])
+        self.assertEqual(r["ret"]["n"], 5)
+        self.assertAlmostEqual(r["ret"]["got"], 92.0)
+        self.assertEqual(code, 1)
+
+    def test_scalar_unchanged(self):
+        code, o = self._repro({"acc": 0.800, "ret": 100.0},
+                              {"metrics": {"acc": 0.7702, "ret": 92.0}, "deviations": ["none"]}, "--tol", "0.01")
+        self.assertEqual([x["pass"] for x in o["rows"]], [False, False])
+        self.assertNotIn("interval", o["rows"][0])
+
+    def test_one_seed_falls_back(self):
+        code, o = self._repro({"acc": 0.9}, {"acc": [0.89], "deviations": ["none"]})
+        self.assertEqual(code, 0)
+        self.assertEqual(o["rows"][0]["note"], "relative to claimed")
+
+    def test_lower_better_mae(self):
+        got = {"metrics": {"mae": [44.2953, 42.0163, 44.8082, 44.2065, 43.6146]}, "deviations": ["none"]}
+        code, o = self._repro({"mae": 40.0}, got, "--tol", "0.01")
+        row = o["rows"][0]
+        self.assertEqual(row["direction"], "lower-better")
+        self.assertFalse(row["pass"])
+        self.assertIn("overclaim", row["note"])
+        code, o = self._repro({"mae": 48.0}, got, "--tol", "0.01")
+        self.assertIn("seeds beat", o["rows"][0]["note"])
+        code, o = self._repro({"mae": 48.0}, got, "--tol", "0.01", "--lower-better", "")
+        self.assertEqual(o["rows"][0]["direction"], "higher-better")
+
+    def test_tol_floor(self):
+        code, o = self._repro({"acc": 0.9}, {"acc": [0.9, 0.9, 0.9], "deviations": ["none"]}, "--tol", "0.05")
+        self.assertTrue(o["rows"][0]["floored_by_tol"])
+        self.assertTrue(o["rows"][0]["pass"])
+
+    def test_structured_deviation_without_why(self):
+        code, o = self._repro({"acc": 0.9}, {"acc": [0.9, 0.91], "deviations": [
+            {"what": "fewer epochs", "affects": "acc", "kind": "execution"},
+            {"what": "fp16", "why": "memory", "affects": "acc", "kind": "convenience"}]})
+        f = [x for x in o["findings"] if x["code"] == "deviation-no-why"]
+        self.assertEqual(f[0]["names"], ["fewer epochs"])
 
 
 class RunVerb(unittest.TestCase):
