@@ -21,7 +21,7 @@ Verbs (all print JSON with findings and hints):
   repro <claims.json> <got.json> --tol 0.05 [--level 0.95] [--lower-better m1,m2]
                                   claimed vs got table; a per-seed list in got.json passes when the
                                   claim lies in the Student-t prediction interval of the seeds
-                                  (half-width floored at tol x |claimed|; arXiv:2611.08452)
+                                  (half-width floored at tol x |seed mean|; arXiv:2611.08452)
 
 Exit codes: 0 ok, 1 drift / failed check, 2 refused (bad input, dirty tree, too few seeds).
 """
@@ -861,12 +861,12 @@ def is_lower_better(name, explicit):
 
 def seed_interval(values, claimed, level, tol):
     """Student-t prediction interval for one new seed: mean +- t(1-(1-level)/2, n-1) sd sqrt(1+1/n),
-    half-width floored at tol x |claimed| (arXiv:2611.08452 compatibility interval)."""
+    half-width floored at tol x |seed mean| (arXiv:2611.08452 compatibility interval)."""
     n = len(values)
     m = sum(values) / n
     sd = math.sqrt(sum((x - m) ** 2 for x in values) / (n - 1))
     half = t_ppf(1 - (1 - level) / 2, n - 1) * sd * math.sqrt(1 + 1.0 / n)
-    floor = tol * abs(claimed) if claimed else tol
+    floor = tol * abs(m) if m else tol  # from the seed mean, so both edges get the same floor
     floored = half < floor
     half = max(half, floor)
     return m, sd, m - half, m + half, floored
@@ -911,9 +911,13 @@ def cmd_repro(a):
             continue
         gv = got[name]
         if isinstance(gv, list):
-            if not _numlist(gv):
+            if not gv or not _numlist(gv):
                 rows.append({"name": name, "claimed": cv, "got": gv, "rel_diff": None, "pass": False,
-                             "note": "per-seed list must hold numbers only"})
+                             "note": "per-seed list is empty" if not gv else "per-seed list must hold numbers only"})
+                continue
+            if not all(math.isfinite(float(x)) for x in gv):
+                rows.append({"name": name, "claimed": cv, "got": [x if math.isfinite(float(x)) else None for x in gv],
+                             "rel_diff": None, "pass": False, "note": "non-finite seed value (NaN or inf)"})
                 continue
             if len(gv) == 1:
                 gv = gv[0]
@@ -1048,7 +1052,7 @@ def build():
     r.add_argument("claims")
     r.add_argument("got")
     r.add_argument("--tol", type=float, default=0.05, help="relative tolerance (integers must match exactly); "
-                   "with per-seed lists, the floor on the interval half-width as a fraction of |claimed|")
+                   "with per-seed lists, the floor on the interval half-width as a fraction of |seed mean|")
     r.add_argument("--level", type=float, default=0.95, help="prediction interval level for per-seed lists")
     r.add_argument("--lower-better", help="comma list of metrics where lower is better "
                    "(default: guessed from names such as mae, rmse, loss, error)")

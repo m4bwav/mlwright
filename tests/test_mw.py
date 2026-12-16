@@ -321,6 +321,21 @@ class ReproSeeds(unittest.TestCase):
         self.assertTrue(o["rows"][0]["floored_by_tol"])
         self.assertTrue(o["rows"][0]["pass"])
 
+    def test_nan_and_empty_seed_lists(self):
+        # found by the harvest's independent check of 2611.08452
+        code, o = self._repro({"acc": 0.5}, {"acc": [0.5, float("nan"), 0.51], "deviations": ["none"]})
+        self.assertFalse(o["rows"][0]["pass"])
+        self.assertIn("non-finite", o["rows"][0]["note"])
+        code, o = self._repro({"acc": 0.5}, {"acc": [], "deviations": ["none"]})
+        self.assertFalse(o["rows"][0]["pass"])
+        self.assertIn(o["rows"][0]["note"], ("not measured", "per-seed list is empty"))
+
+    def test_floor_is_symmetric(self):
+        got = {"acc": [0.5, 0.5], "deviations": ["none"]}
+        _, hi = self._repro({"acc": 0.505}, got, "--tol", "0.01")
+        _, lo = self._repro({"acc": 0.495}, got, "--tol", "0.01")
+        self.assertEqual(hi["rows"][0]["pass"], lo["rows"][0]["pass"])
+
     def test_structured_deviation_without_why(self):
         code, o = self._repro({"acc": 0.9}, {"acc": [0.9, 0.91], "deviations": [
             {"what": "fewer epochs", "affects": "acc", "kind": "execution"},
