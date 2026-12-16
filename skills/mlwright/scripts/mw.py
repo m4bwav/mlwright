@@ -486,6 +486,8 @@ def settle_check(diffs, alpha_look, margin=None):
     Returns (decision, [lo, hi]): 'differs' if the interval excludes 0, 'equivalent' if it lies
     inside (-margin, margin), else None."""
     n = len(diffs)
+    if n < 2:
+        return None, [float("-inf"), float("inf")]  # a t-interval needs at least two seeds
     m = mean(diffs)
     h = t_ppf(1 - alpha_look / 2.0, n - 1) * sd(diffs) / math.sqrt(n)
     lo, hi = m - h, m + h

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.6] - 2026-12-16
+
+- `run --stop-when-settled` with a single seed no longer crashes (division by zero in the t-interval); `settle_check` returns not-settled below two seeds. Found by an independent check.
+
 ## [0.1.5] - 2026-12-16
 
 - `mw.py curve` (arXiv:2612.15488): best-so-far score against compute for each arm, crossover budgets where the leader changes, score per unit compute and iso-score compute ratios against an IID best-of-n baseline. SKILL.md rule 6: compare an iterative or agent loop against best-of-n at equal compute, as a curve. Sim: a one-budget compare (8 calls) picked the wrong winner in 20/20 record sets; curve found the crossover in 20/20 (median 24 calls; held-out 25).
