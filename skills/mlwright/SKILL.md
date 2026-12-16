@@ -29,6 +29,9 @@ If the fix needs new code (an out-of-fold rerun, a patched script), write it as 
 4. **A reproduction states its tolerance and lists every deviation (M5).** Use `mw.py repro` with `--tol`; put each difference from the paper's setup under `deviations`. A failing row stays a fail.
 5. **Never one number (M1, M2).** Report mean, interval and n per arm, the test used, and the verdict with its numbers.
 
+6. **An iterative or agent loop is compared against best-of-n independent samples at equal compute, as a curve (arXiv:2612.15488).** Record each step's compute and score for both arms, then `mw.py curve recs.json --metric score --cost-key calls --baseline iid`. It gives mean best-so-far per budget, the crossover budgets where the leader changes (`leader-flips`), and the compute each arm needs to reach rank-based targets. Never report the loop's gain at one budget: the paper found IID leads at small budgets and the loop later, so one point can pick either. No bare-model case yet; the rule rests on the paper and the sim in [ai-docs/log/2026-12-16-paper-harvest.md](../../ai-docs/log/2026-12-16-paper-harvest.md).
+7. **Stop seeds early only at looks fixed in advance (arXiv:2611.31027).** `mw.py run ... --stop-when-settled --baseline-dir runs --baseline base --looks 3,5,10 [--margin X]` stops once the t-interval of the paired difference excludes 0 (or lies inside the margin), at alpha/number_of_looks per look. Then run `compare` on what ran. Never peek after every seed.
+
 ## Flow
 
 1. Frame: is this ML at all, what dumb baseline must it beat, which metric matches the cost of errors. Leakage audit (duplicates across splits, target-derived features, group and time keys). These are model-known; do them, then record what you found in the spec.

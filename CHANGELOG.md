@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.5] - 2026-12-16
+
+- `mw.py curve` (arXiv:2612.15488): best-so-far score against compute for each arm, crossover budgets where the leader changes, score per unit compute and iso-score compute ratios against an IID best-of-n baseline. SKILL.md rule 6: compare an iterative or agent loop against best-of-n at equal compute, as a curve. Sim: a one-budget compare (8 calls) picked the wrong winner in 20/20 record sets; curve found the crossover in 20/20 (median 24 calls; held-out 25).
+- `mw.py run --stop-when-settled` (arXiv:2611.31027): looks fixed in advance (default 3,5,10 seeds), stops when the t-interval of the paired difference excludes 0 or sits inside `--margin`, alpha split over looks. Sim, 200 runs each: false-stop rate 0.025 (held-out 0.035) at alpha 0.05; 7.2 of 10 seeds used at a 1.5 sd difference, 8.8 at 1 sd.
+
 ## [0.1.4] - 2026-12-14
 
 - `mw.py run`: runs a command per seed, reads the metric, writes a manifest each (works outside git). `manifest write --config` optional; `compare` flags `no-manifest` inputs. SKILL.md opens with the exact commands. M13 strict pass 0/3 to 3/3. Results in ai-docs/notes/prove.md.

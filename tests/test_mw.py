@@ -311,5 +311,102 @@ class RunVerb(unittest.TestCase):
         self.assertIn("no-manifest", [f["code"] for f in o["findings"]])
 
 
+NOISE = [0.03, -0.02, 0.01, -0.04, 0.02, -0.01, 0.04, -0.03, 0.0, 0.02]
+
+
+class StopWhenSettled(unittest.TestCase):
+    """run --stop-when-settled (arXiv:2611.31027): fixed looks, alpha split over looks."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        write(os.path.join(self.d, "fit.py"),
+              "import sys\nf, s = sys.argv[1], int(sys.argv[2])\nN = %r\n"
+              "v = 3.0 + (-1.0 if f == 'far' else 0) + (N[s] if f != 'base' else 0)\n"
+              "print('rmse=%%r' %% v)\n" % NOISE)
+        self.assertEqual(self.arm("base", "base")[0], 0)
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def arm(self, name, out, extra=()):
+        return run(["run", "--arm", name, "--seeds", "0-9", "--metric", "rmse", "--out", out] + list(extra)
+                   + ["--", sys.executable, "fit.py", name, "{seed}"], self.d)
+
+    def settle(self, name, extra=()):
+        return self.arm(name, "cand", ["--stop-when-settled", "--baseline-dir", "base", "--baseline", "base"]
+                        + list(extra))
+
+    def test_clear_difference_stops_at_first_look(self):
+        code, o = self.settle("far")
+        self.assertEqual(code, 0, o)
+        self.assertEqual(o["n"], 3)
+        self.assertEqual(o["settle"]["decision"], "differs")
+        self.assertAlmostEqual(o["settle"]["alpha_per_look"], 0.05 / 3)
+        self.assertIn("stopped-early", [f["code"] for f in o["findings"]])
+        self.assertEqual(rj(os.path.join(self.d, "cand", "far-s2.json"))["settled"]["after_runs"], 3)
+
+    def test_no_difference_runs_all_seeds(self):
+        code, o = self.settle("same")
+        self.assertEqual(code, 0, o)
+        self.assertEqual(o["n"], 10)
+        self.assertIsNone(o["settle"]["decision"])
+        self.assertEqual([h["n"] for h in o["settle"]["history"]], [3, 5, 10])
+
+    def test_margin_stops_equivalent(self):
+        code, o = self.settle("same", ["--margin", "0.5"])
+        self.assertEqual((o["n"], o["settle"]["decision"]), (3, "equivalent"))
+
+    def test_needs_baseline(self):
+        code, o = self.arm("far", "cand", ["--stop-when-settled"])
+        self.assertEqual(code, 2)
+        self.assertEqual(o["findings"][0]["code"], "settle-args")
+
+    def test_t_quantile(self):
+        sys.path.insert(0, os.path.dirname(MW))
+        import mw
+        self.assertAlmostEqual(mw.t_ppf(0.975, 4), 2.7764, places=3)
+        self.assertAlmostEqual(mw.t_ppf(0.975, 1000), 1.9623, places=3)
+
+
+class Curve(unittest.TestCase):
+    """curve (arXiv:2612.15488): IID leads at small budgets, the loop after; report the crossover."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        recs = []
+        for s in range(3):
+            for t in range(30):
+                recs.append({"arm": "iid", "seed": s, "step": t, "calls": 1, "score": 1.0 + 0.02 * t + 0.01 * s})
+                recs.append({"arm": "loop", "seed": s, "step": t, "calls": 1, "score": min(0.15 * t, 3.0)})
+        write(os.path.join(self.d, "recs.json"), json.dumps(recs))
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def test_crossover_and_efficiency(self):
+        code, o = run(["curve", "recs.json", "--metric", "score", "--cost-key", "calls", "--baseline", "iid",
+                       "--budgets", ",".join(str(b) for b in range(1, 31))], self.d)
+        self.assertEqual(code, 0, o)
+        self.assertEqual(o["curve"][7]["leader"], "iid")
+        self.assertEqual(o["leader_at_max_budget"], "loop")
+        lo, hi = o["crossovers"][0]["between"]
+        self.assertTrue(8 <= lo and hi <= 16, o["crossovers"])
+        self.assertIn("leader-flips", [f["code"] for f in o["findings"]])
+        top = o["efficiency"][-1]["efficiency_vs_baseline"]["loop"]
+        self.assertGreater(top["ratio"], 1)
+        self.assertTrue(top["lower_bound"])
+
+    def test_default_budgets_and_missing_baseline(self):
+        code, o = run(["curve", "recs.json", "--metric", "score", "--cost-key", "calls"], self.d)
+        self.assertEqual(code, 0, o)
+        self.assertEqual(len(o["curve"]), 12)
+        self.assertIn("no-iid-baseline", [f["code"] for f in o["findings"]])
+
+    def test_one_arm_refused(self):
+        write(os.path.join(self.d, "one.json"), json.dumps([{"arm": "a", "seed": 0, "calls": 1, "score": 1}]))
+        code, o = run(["curve", "one.json", "--metric", "score", "--cost-key", "calls"], self.d)
+        self.assertEqual(code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
