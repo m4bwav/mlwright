@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# harvestwright: paper 2612.15488 https://arxiv.org/abs/2612.15488 tier - 2026-12-16 (curve: best-so-far vs compute, crossover, iso-score efficiency)
+# harvestwright: paper 2611.31027 https://arxiv.org/abs/2611.31027 tier - 2026-12-16 (run --stop-when-settled: fixed interim looks, Bonferroni t-interval)
 """mw.py: experiment records for ML work. Python 3.9+, standard library only.
 
 Verbs (all print JSON with findings and hints):
@@ -6,11 +8,15 @@ Verbs (all print JSON with findings and hints):
   lock <dir>                      stamp spec sha256; later commands warn spec-changed
   run --arm A --seeds 0-4 --metric M --out DIR -- CMD {seed}
                                   run CMD once per seed, read M from its output, write a manifest each
+      [--stop-when-settled --baseline-dir D --baseline B --looks 3,5,10 [--margin X]]
+                                  stop at a fixed look once the difference is settled
   manifest write --cmd C [--config F] --seed N [--data F ...] [--metric k=v ...] --out runs/<id>.json
   manifest verify <manifest>      re-hash config/data, compare commit; exit 1 on drift
   manifest diff <a> <b>           what differs between two runs
   compare <manifests... | runs.json> --metric M
                                   per-arm mean, sd, bootstrap CI, paired sign-flip test, verdict
+  curve <records...> --metric M --cost-key C [--baseline iid]
+                                  best-so-far score vs compute per arm, crossover budgets, efficiency
   repro <claims.json> <got.json> --tol 0.05
                                   claimed vs got table with relative tolerance
 
@@ -422,6 +428,74 @@ def read_metric(stdout, name):
     raise ValueError("metric %r not found in the command output; print it as JSON or %s=value" % (name, name))
 
 
+def _betacf(a, b, x):
+    tiny = 1e-300
+    c, d = 1.0, 1.0 - (a + b) * x / (a + 1.0)
+    d = 1.0 / (d if abs(d) > tiny else tiny)
+    h = d
+    for m in range(1, 300):
+        m2 = 2 * m
+        for num in (m * (b - m) * x / ((a + m2 - 1) * (a + m2)),
+                    -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1))):
+            d = 1.0 + num * d
+            d = 1.0 / (d if abs(d) > tiny else tiny)
+            c = 1.0 + num / c
+            c = c if abs(c) > tiny else tiny
+            h *= d * c
+        if abs(d * c - 1.0) < 1e-12:
+            break
+    return h
+
+
+def betainc(a, b, x):
+    """Regularized incomplete beta I_x(a, b)."""
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    lb = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1 - x)
+    if x < (a + 1) / (a + b + 2):
+        return math.exp(lb) * _betacf(a, b, x) / a
+    return 1.0 - math.exp(lb) * _betacf(b, a, 1 - x) / b
+
+
+def t_cdf(t, df):
+    p = 0.5 * betainc(df / 2.0, 0.5, df / (df + t * t))
+    return 1 - p if t > 0 else p
+
+
+def t_ppf(q, df):
+    lo, hi = -1e4, 1e4
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        if t_cdf(mid, df) < q:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def parse_looks(text, total):
+    looks = sorted(set(int(x) for x in text.split(",") if x.strip()))
+    looks = [k for k in looks if 3 <= k < total] + [total]
+    return looks
+
+
+def settle_check(diffs, alpha_look, margin=None):
+    """Two-sided t-interval of the mean paired difference at level 1 - alpha_look.
+    Returns (decision, [lo, hi]): 'differs' if the interval excludes 0, 'equivalent' if it lies
+    inside (-margin, margin), else None."""
+    n = len(diffs)
+    m = mean(diffs)
+    h = t_ppf(1 - alpha_look / 2.0, n - 1) * sd(diffs) / math.sqrt(n)
+    lo, hi = m - h, m + h
+    if lo > 0 or hi < 0:
+        return "differs", [lo, hi]
+    if margin is not None and -margin < lo and hi < margin:
+        return "equivalent", [lo, hi]
+    return None, [lo, hi]
+
+
 def cmd_run(a):
     cmd = list(a.command)
     if cmd and cmd[0] == "--":
@@ -436,6 +510,28 @@ def cmd_run(a):
         seeds = parse_seeds(a.seeds)
     except ValueError:
         return out({"ok": False, "findings": [finding("bad-seeds", "use 0-4 or 0,1,2", "error")]}, 2)
+    settle = None
+    if a.stop_when_settled:
+        if not a.baseline_dir or not a.baseline:
+            return out({"ok": False, "findings": [finding("settle-args", "--stop-when-settled needs --baseline-dir "
+                       "and --baseline (the arm already run on the same seeds)", "error")]}, 2)
+        try:
+            looks = parse_looks(a.looks, len(seeds))
+        except ValueError:
+            return out({"ok": False, "findings": [finding("bad-looks", "use --looks 3,5,10", "error")]}, 2)
+        bpaths = [os.path.join(a.baseline_dir, f) for f in sorted(os.listdir(a.baseline_dir)) if f.endswith(".json")] \
+            if os.path.isdir(a.baseline_dir) else []
+        try:
+            brecs = [r for r in load_records(bpaths, a.metric[0]) if r["arm"] == a.baseline] if bpaths else []
+        except (KeyError, ValueError, OSError) as e:
+            return out({"ok": False, "findings": [finding("bad-input", str(e), "error")]}, 2)
+        bmap = {r["seed"]: r["value"] for r in brecs}
+        missing = [s_ for s_ in seeds if s_ not in bmap]
+        if missing:
+            return out({"ok": False, "findings": [finding("baseline-seeds", "run the baseline arm on every seed first; "
+                       "missing seeds %s" % missing, "error")]}, 2)
+        settle = {"looks": looks, "alpha": a.alpha, "alpha_per_look": a.alpha / len(looks), "margin": a.margin,
+                  "metric": a.metric[0], "baseline": a.baseline, "decision": None, "at": None}
     commit, dirty = git_state(a.repo or os.getcwd())
     if commit and dirty and not a.allow_dirty:
         return out({"ok": False, "findings": [finding("dirty-tree", "commit the changes first; --allow-dirty "
@@ -470,7 +566,27 @@ def cmd_run(a):
             if f["code"] not in [x["code"] for x in fs]:
                 fs.append(f)
         runs.append({"seed": s_, "manifest": mpath, "id": res.get("id"), "metrics": vals})
-    return out({"ok": True, "arm": a.arm, "n": len(runs), "runs": runs, "findings": fs,
+        if settle and len(runs) in settle["looks"]:
+            diffs = [r["metrics"][settle["metric"]] - bmap[r["seed"]] for r in runs]
+            dec, ci = settle_check(diffs, settle["alpha_per_look"], a.margin)
+            settle.setdefault("history", []).append({"n": len(runs), "mean_diff": round(mean(diffs), 6),
+                                                     "ci": [round(x, 6) for x in ci], "decision": dec})
+            if dec:
+                settle.update(decision=dec, at=len(runs))
+                m = load_json(mpath)
+                m["settled"] = {"decision": dec, "after_runs": len(runs), "of": len(seeds),
+                                "alpha_per_look": settle["alpha_per_look"], "looks": settle["looks"]}
+                save_json(mpath, m)
+                break
+    if settle:
+        if settle["decision"] is None:
+            fs.append(finding("not-settled", "all %d seeds ran and the difference is still unsettled at alpha/looks; "
+                              "run compare for the verdict" % len(runs), "info"))
+        else:
+            fs.append(finding("stopped-early" if settle["at"] < len(seeds) else "settled-at-end",
+                              "%s after %d of %d seeds (per-look alpha %.4g); confirm with compare"
+                              % (settle["decision"], settle["at"], len(seeds), settle["alpha_per_look"]), "info"))
+    return out({"ok": True, "arm": a.arm, "n": len(runs), "runs": runs, "findings": fs, "settle": settle,
                 "next": "mw.py compare %s/*.json --metric %s --baseline <arm>" % (a.out, a.metric[0])})
 
 
@@ -572,6 +688,139 @@ def cmd_compare(a):
                 "bootstrap": {"resamples": a.boot, "seed": a.seed},
                 "verdict": verdict, "why": why, "findings": fs,
                 "hint": "report the verdict with these numbers and the manifest ids; never one number"})
+
+
+# ---------- curve ----------
+
+def load_curve_records(paths, metric, cost_key):
+    """Return {arm: {seed: [(cumulative_cost, score), ...]}} from manifests or lists of
+    {arm, seed, step?, <cost_key>, <metric>} (cost per record; cumulated in step order)."""
+    raw = []
+    for p in paths:
+        obj = load_json(p)
+        items = obj if isinstance(obj, list) else obj.get("runs") if isinstance(obj, dict) and "runs" in obj else [obj]
+        for i, it in enumerate(items):
+            mets = it.get("metrics") if isinstance(it.get("metrics"), dict) else it
+            for k in (metric, cost_key):
+                if k not in mets and k not in it:
+                    raise KeyError("%s: record %s has no %r" % (p, it.get("id", i), k))
+            raw.append((it.get("arm") or "default", it.get("seed"), it.get("step", len(raw)),
+                        float(mets.get(cost_key, it.get(cost_key))), float(mets.get(metric, it.get(metric)))))
+    by = {}
+    for arm, seed, step, cost, score in raw:
+        by.setdefault(arm, {}).setdefault(seed, []).append((step, cost, score))
+    res = {}
+    for arm, seeds in by.items():
+        res[arm] = {}
+        for seed, rows in seeds.items():
+            rows.sort(key=lambda r: (r[0] is None, r[0]))
+            tot, pts = 0.0, []
+            for _, cost, score in rows:
+                tot += cost
+                pts.append((tot, score))
+            res[arm][seed] = pts
+    return res
+
+
+def best_at(pts, budget, sign):
+    best = None
+    for c, s in pts:
+        if c > budget + 1e-12:
+            break
+        if best is None or s * sign > best * sign:
+            best = s
+    return best
+
+
+def curve_table(data, lower_better=False, budgets=None, points=12):
+    sign = -1.0 if lower_better else 1.0
+    arms = list(data)
+    if not budgets:
+        lo = min(pts[0][0] for a in arms for pts in data[a].values() if pts)
+        hi = min(max(pts[-1][0] for pts in data[a].values() if pts) for a in arms)
+        if hi <= lo:
+            budgets = [hi]
+        else:
+            r = (hi / lo) ** (1.0 / (points - 1)) if lo > 0 else None
+            budgets = [lo * r ** i for i in range(points)] if r else [lo + (hi - lo) * i / (points - 1) for i in range(points)]
+            budgets[-1] = hi
+    rows = []
+    for b in budgets:
+        row = {"budget": round(b, 6), "arms": {}}
+        for a_ in arms:
+            vals = [best_at(p, b, sign) for p in data[a_].values()]
+            vals = [v for v in vals if v is not None]
+            row["arms"][a_] = {"best_mean": round(mean(vals), 6) if vals else None, "n": len(vals),
+                               "per_compute": round(mean(vals) / b, 6) if vals and b > 0 else None}
+        ok = [(v["best_mean"], k) for k, v in row["arms"].items() if v["best_mean"] is not None]
+        row["leader"] = max(ok, key=lambda t: t[0] * sign)[1] if ok else None
+        rows.append(row)
+    cross = []
+    for prev, cur in zip(rows, rows[1:]):
+        if prev["leader"] and cur["leader"] and prev["leader"] != cur["leader"]:
+            cross.append({"between": [prev["budget"], cur["budget"]], "from": prev["leader"], "to": cur["leader"]})
+    return rows, cross
+
+
+def cost_to_reach(pts, target, sign):
+    for c, s in pts:
+        if s * sign >= target * sign:
+            return c
+    return None
+
+
+def cmd_curve(a):
+    try:
+        data = load_curve_records(a.inputs, a.metric, a.cost_key)
+    except (KeyError, ValueError, OSError) as e:
+        return out({"ok": False, "findings": [finding("bad-input", str(e), "error")]}, 2)
+    if len(data) < 2:
+        return out({"ok": False, "findings": [finding("arms", "need two arms: the loop and an IID best-of-n baseline "
+                   "at the same compute (set 'arm' on each record)", "error")]}, 2)
+    sign = -1.0 if a.lower_better else 1.0
+    budgets = [float(x) for x in a.budgets.split(",")] if a.budgets else None
+    rows, cross = curve_table(data, a.lower_better, budgets, a.points)
+    base = a.baseline if a.baseline in data else None
+    fs = []
+    if a.baseline and not base:
+        fs.append(finding("no-baseline", "arm %r not found; arms are %s" % (a.baseline, list(data))))
+    if not base:
+        fs.append(finding("no-iid-baseline", "name the best-of-n independent-samples arm with --baseline; an "
+                          "iterative or agent loop is only a gain over IID sampling at equal compute"))
+    # iso-score efficiency: compute each arm needs (median over seeds) to reach rank-based targets
+    finals = sorted(best_at(p, float("inf"), sign) for d in data.values() for p in d.values())
+    targets = [pct(finals, q) for q in (0.25, 0.5, 0.75)]
+    if a.lower_better:
+        targets = targets[::-1]
+    eff = []
+    for t in targets:
+        e = {"target": round(t, 6), "cost": {}}
+        for arm, d in data.items():
+            cs = [cost_to_reach(p, t, sign) for p in d.values()]
+            hit = sorted(c for c in cs if c is not None)
+            e["cost"][arm] = {"median": round(pct(hit, 0.5), 6) if len(hit) * 2 > len(cs) else None,
+                              "reached": "%d/%d" % (len(hit), len(cs))}
+        if base:
+            bc = e["cost"][base]["median"]
+            bmax = max(p[-1][0] for p in data[base].values())
+            e["efficiency_vs_baseline"] = {}
+            for k, v in e["cost"].items():
+                if k == base or not v["median"]:
+                    continue
+                # baseline never reached the target: its whole budget is a lower bound on what it needs
+                e["efficiency_vs_baseline"][k] = {"ratio": round((bc or bmax) / v["median"], 4),
+                                                  "lower_bound": bc is None}
+        eff.append(e)
+    if cross:
+        fs.append(finding("leader-flips", "the leader changes with budget; a compare at one budget can pick "
+                          "either arm. Report the curve and the crossover"))
+    final = rows[-1]
+    return out({"ok": True, "metric": a.metric, "cost_key": a.cost_key,
+                "direction": "lower-better" if a.lower_better else "higher-better", "baseline": base,
+                "curve": rows, "crossovers": cross, "leader_at_max_budget": final["leader"],
+                "efficiency": eff, "findings": fs,
+                "hint": "report best-so-far vs compute for every arm, the crossover budgets, and the compute "
+                        "ratio to reach each target; never one budget"})
 
 
 # ---------- repro ----------
@@ -679,6 +928,16 @@ def build():
     p.add_argument("--repo")
     p.add_argument("--allow-dirty", action="store_true")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--stop-when-settled", action="store_true",
+                   help="at the fixed looks only, stop once the t-interval of the paired difference vs --baseline "
+                        "excludes 0 (or lies inside +-margin). Each look uses alpha/number_of_looks (Bonferroni), "
+                        "so the chance of a false stop over all looks stays at most alpha")
+    p.add_argument("--baseline-dir", help="folder with the baseline arm's manifests (same seeds, already run)")
+    p.add_argument("--baseline", help="baseline arm name in --baseline-dir")
+    p.add_argument("--looks", default="3,5,10", help="seed counts at which to look (fixed in advance; the full "
+                   "count is always the last look). Default 3,5,10")
+    p.add_argument("--alpha", type=float, default=0.05, help="overall error rate, split across looks")
+    p.add_argument("--margin", type=float, help="no-difference margin: stop 'equivalent' when the interval is inside it")
     p.add_argument("command", nargs=argparse.REMAINDER, help="-- CMD with {seed}")
     p.set_defaults(fn=cmd_run)
 
@@ -694,6 +953,16 @@ def build():
     c.add_argument("--boot", type=int, default=2000)
     c.add_argument("--perm", type=int, default=10000)
     c.set_defaults(fn=cmd_compare)
+
+    cv = sub.add_parser("curve", help="best-so-far score vs compute per arm, crossovers, iso-score efficiency")
+    cv.add_argument("inputs", nargs="+", help="manifests or JSON lists of {arm, seed, step, <cost>, <metric>}")
+    cv.add_argument("--metric", required=True)
+    cv.add_argument("--cost-key", required=True, help="compute spent by each record (calls, tokens, GPU s); cumulated per seed")
+    cv.add_argument("--baseline", help="the IID best-of-n arm")
+    cv.add_argument("--budgets", help="comma list of budgets (default: log-spaced up to the smallest arm max)")
+    cv.add_argument("--points", type=int, default=12)
+    cv.add_argument("--lower-better", action="store_true")
+    cv.set_defaults(fn=cmd_curve)
 
     r = sub.add_parser("repro", help="claimed vs got with tolerance")
     r.add_argument("claims")

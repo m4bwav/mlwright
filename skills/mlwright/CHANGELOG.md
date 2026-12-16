@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261216-1 · 2026-12-16 · curve verb and stop-when-settled (paper harvest)
+- because: arXiv:2612.15488 (loop gains flip with budget) and arXiv:2611.31027 (agents run every seed when an interim look would settle it).
+- files: SKILL.md (rules 6, 7), scripts/mw.py (curve, run --stop-when-settled), tests/test_mw.py.
+Two new measurements, each with unit tests and a seeded simulation (numbers in the top-level CHANGELOG).
+
 ### C-20261214-5 · 2026-12-14 · description names user situations
 - because: held-out M11 fired 1/3 on 0.1.2 (ai-docs/notes/prove.md).
 - files: SKILL.md (description), evals/evals.json (M12, M13).
