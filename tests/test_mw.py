@@ -314,6 +314,15 @@ class RunVerb(unittest.TestCase):
 NOISE = [0.03, -0.02, 0.01, -0.04, 0.02, -0.01, 0.04, -0.03, 0.0, 0.02]
 
 
+class SettleOneSeed(unittest.TestCase):
+    """A single seed gives no t-interval: settle_check must not divide by zero (independent check 2026-12-16)."""
+
+    def test_one_diff(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "mlwright", "scripts"))
+        import mw
+        self.assertEqual(mw.settle_check([0.5], 0.05)[0], None)
+
+
 class StopWhenSettled(unittest.TestCase):
     """run --stop-when-settled (arXiv:2611.31027): fixed looks, alpha split over looks."""
 
