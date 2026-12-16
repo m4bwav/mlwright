@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.8] - 2026-12-16
+
+- `mw.py repro`: a per-seed list holding NaN or inf fails with its own note (it gave NaN output that was not valid JSON); the half-width floor is `--tol` x |seed mean|, so a claim the same distance above or below the mean gets the same verdict. Found by an independent check.
+
 ## [0.1.7] - 2026-12-16
 
 - `mw.py repro` no longer crashes when got.json holds a list of per-seed values.
