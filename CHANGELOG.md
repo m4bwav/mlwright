@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.7] - 2026-12-16
+
+- `mw.py repro` no longer crashes when got.json holds a list of per-seed values.
+- `mw.py repro` per-seed lists (arXiv:2611.08452): with 2+ seeds a row passes when the claim lies inside the Student-t prediction interval of the seeds (`--level`, default 0.95), half-width floored at `--tol` x |claimed|; rows show n, mean, sd, interval and direction, and a failing row says whether the claim beats the seeds (overclaim) or the seeds beat it. Lower-is-better metrics via `--lower-better` or names such as mae, rmse, loss, error. Single values keep the relative-tolerance rule. Deviations may be `{what, why, affects, kind}`; entries without `why` raise `deviation-no-why`. Measured: acc 0.800 vs 5 tight seeds (mean 0.7702) fails, ret 100 vs 5 wide seeds (mean 92) passes; held-out ridge MAE claim 40.0 vs 5 seeds (mean 43.79, interval 40.51 to 47.06) fails as an overclaim.
+
 ## [0.1.6] - 2026-12-16
 
 - `run --stop-when-settled` with a single seed no longer crashes (division by zero in the t-interval); `settle_check` returns not-settled below two seeds. Found by an independent check.
