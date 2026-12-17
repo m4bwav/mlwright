@@ -26,6 +26,12 @@ Testing: `bootstrap confidence interval seeds deep learning evaluation`; `paired
 
 ## Findings log
 
+### R-20261216-1 · 2026-12-16 · Practice: forget and restart in automated search loops
+- Track: practice
+- harvestwright: 2610.20563 https://arxiv.org/abs/2610.20563 tier - 2026-12-16
+- Summary: After a plateau, restarting from only the best candidate, with every session and all history dropped, gave the next 30 proposals 4.5 to 9.2 percent gains against 1.4 to 1.9 percent for continuing, at about half the cost; a team of four that forgets beat parallel agents and a single agent on all four tasks, most of the gain at the first forget. For mlwright: an autoresearch loop that tunes against a metric should reset to the best run after a plateau, and the held-out set stays outside the loop so the reset cannot leak it. chainwright ships the reset as `chain_lanes.py best --reset` (0.26.0).
+- Sources: https://arxiv.org/abs/2610.20563
+
 ### R-20261214-1 · 2026-12-14 · Build from harvest, prior art and baseline
 - Summary: rules from the owner harvest (41 lessons, 36 general), the prior-art scan (name free; neighbours in ai-docs/notes/prior-art.md) and the 10-case bare baseline. Web creation pass owed on the volatile claims. Cost: no new searches.
 - Track: practice
