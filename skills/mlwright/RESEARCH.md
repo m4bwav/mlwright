@@ -61,3 +61,10 @@ Testing: `bootstrap confidence interval seeds deep learning evaluation`; `paired
 - Sources: https://arxiv.org/abs/2606.26294
 - Magnitude: minor
 - Applied: none
+
+### R-20261217-4 · 2026-12-17 · Request routing services undermine the reproducibility of open weight LLMs
+- Summary: Through OpenRouter, the same open-weight model at temperature 0 gave different labels across 100 runs because requests went to different hosts. Plus prompt stability scoring (doi 10.1017/psrm.2026.10159) and LLM replication practice (doi 10.7910/dvn/8grwur). Rule for run manifests: pin the provider, not just model and temperature, and report a stability score across reruns and prompt paraphrases.
+- Track: subject
+- Sources: https://doi.org/10.31235/osf.io/sr9hy_v1
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
