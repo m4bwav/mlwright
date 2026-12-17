@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.9] - 2026-12-16
+
+- `mw.py compare` (arXiv:2608.18066): each arm shows `spread` (best minus worst run); finding `variance-up` when the one-sided F test on the variance ratio gives p < 0.05 and candidate sd / baseline sd reaches `--max-sd-ratio` (default 1.5), with both sds, spreads and `f_p`, verdict unchanged; records may carry `order`, and finding `one-order` fires when the candidate ran in one order while the baseline or noise arm ran in several, or when spec.json sets `stateful` and no order is recorded. A ratio-only rule gave 2 false flags in 10 no-change pairs at 5 seeds, hence the F test. tests/fixtures/runs_map.json (sd 4.13 vs 1.38, 3 seeds per arm) is no longer flagged: F(2,2) p = 0.10. Fresh held-out, 20 no-change pairs at 5 seeds per arm: 0 false flags.
+
 ## [0.1.8] - 2026-12-16
 
 - `mw.py repro`: a per-seed list holding NaN or inf fails with its own note (it gave NaN output that was not valid JSON); the half-width floor is `--tol` x |seed mean|, so a claim the same distance above or below the mean gets the same verdict. Found by an independent check.

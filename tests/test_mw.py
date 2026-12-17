@@ -157,6 +157,40 @@ class Compare(unittest.TestCase):
         self.assertEqual(o["findings"][0]["code"], "too-few-seeds")
         self.assertIn("seeds", o["findings"][0]["hint"])
 
+    def test_variance_up_on_map_fixture(self):
+        fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "runs_map.json")
+        code, o = run(["compare", fx, "--metric", "pass", "--min-effect", "1"], self.d)
+        self.assertEqual(code, 0)
+        # sd ratio 3.0 at 3 seeds per arm: F(2,2) p = 0.10, not significant, so no flag
+        self.assertNotIn("variance-up", [x["code"] for x in o["findings"]])
+        self.assertEqual(o["arms"]["cand"]["spread"], 8.26)
+
+    def test_variance_up_when_f_test_significant(self):
+        p = runs_file(self.d, self.rows("base", [0.80, 0.81, 0.80, 0.81, 0.805])
+                      + self.rows("cand", [0.70, 0.90, 0.75, 0.88, 0.80]))
+        _, o = run(["compare", p, "--metric", "auc"], self.d)
+        f = [x for x in o["findings"] if x["code"] == "variance-up"]
+        self.assertEqual(len(f), 1)
+        self.assertLess(f[0]["f_p"], 0.05)
+
+    def test_no_variance_up_on_equal_sd(self):
+        p = runs_file(self.d, self.rows("base", [0.80, 0.81, 0.82]) + self.rows("cand", [0.90, 0.91, 0.92]))
+        _, o = run(["compare", p, "--metric", "auc"], self.d)
+        self.assertNotIn("variance-up", [x["code"] for x in o["findings"]])
+
+    def test_one_order(self):
+        rows = self.rows("base", [0.80, 0.81, 0.82]) + self.rows("cand", [0.80, 0.81, 0.82])
+        for i, r in enumerate(rows):
+            r["order"] = ("o%d" % i) if r["arm"] == "base" else "fixed"
+        p = runs_file(self.d, rows)
+        _, o = run(["compare", p, "--metric", "auc"], self.d)
+        self.assertIn("one-order", [x["code"] for x in o["findings"]])
+        for r in rows:
+            r["order"] = "o%d" % r["seed"]
+        p = runs_file(self.d, rows)
+        _, o = run(["compare", p, "--metric", "auc"], self.d)
+        self.assertNotIn("one-order", [x["code"] for x in o["findings"]])
+
     def test_adopt_clear_gain(self):
         b = [0.80, 0.81, 0.79, 0.80, 0.82, 0.81]
         c = [x + 0.05 + 0.002 * i for i, x in enumerate(b)]

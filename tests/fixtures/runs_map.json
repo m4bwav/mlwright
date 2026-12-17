@@ -1,0 +1,4 @@
+[
+{"arm":"base","seed":1,"pass":50.0},{"arm":"base","seed":2,"pass":51.5},{"arm":"base","seed":3,"pass":52.75},
+{"arm":"cand","seed":1,"pass":47.0},{"arm":"cand","seed":2,"pass":51.0},{"arm":"cand","seed":3,"pass":55.26}
+]

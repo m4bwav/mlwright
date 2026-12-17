@@ -382,7 +382,7 @@ def load_records(paths, metric):
                 raise KeyError("%s: run %s has no metric %r" % (p, it.get("id", "?"), metric))
             recs.append({"arm": it.get("arm") or "default", "seed": it.get("seed"),
                          "value": float(mets[metric]), "id": it.get("id"),
-                         "manifest": "schema_version" in it})
+                         "manifest": "schema_version" in it, "order": it.get("order")})
     return recs
 
 
@@ -595,6 +595,37 @@ def cmd_run(a):
                 "next": "mw.py compare %s/*.json --metric %s --baseline <arm>" % (a.out, a.metric[0])})
 
 
+def betainc(a, b, x):
+    """Regularized incomplete beta I_x(a, b) by Lentz continued fraction."""
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    if x > (a + 1) / (a + b + 2):
+        return 1.0 - betainc(b, a, 1.0 - x)
+    lfront = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1 - x)
+    tiny = 1e-300
+    c, d = 1.0, 1.0 - (a + b) * x / (a + 1)
+    d = 1.0 / (d if abs(d) > tiny else tiny)
+    h = d
+    for m in range(1, 300):
+        for num in (m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)),
+                    -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1))):
+            d = 1.0 + num * d
+            d = 1.0 / (d if abs(d) > tiny else tiny)
+            c = 1.0 + num / c
+            c = c if abs(c) > tiny else tiny
+            h *= d * c
+        if abs(d * c - 1.0) < 1e-12:
+            break
+    return math.exp(lfront) * h / a
+
+
+def f_sf(f, d1, d2):
+    """P(F(d1, d2) > f)."""
+    return betainc(d2 / 2.0, d1 / 2.0, d2 / (d2 + d1 * f)) if f > 0 else 1.0
+
+
 def cmd_compare(a):
     try:
         recs = load_records(a.inputs, a.metric)
@@ -625,7 +656,8 @@ def cmd_compare(a):
     for k, v in by.items():
         xs = [r["value"] for r in v]
         summary[k] = {"n": len(xs), "mean": round(mean(xs), 6), "sd": round(sd(xs), 6),
-                      "ci95": [round(x, 6) for x in boot_ci(xs, rng, a.boot)], "seeds": [r["seed"] for r in v]}
+                      "ci95": [round(x, 6) for x in boot_ci(xs, rng, a.boot)], "seeds": [r["seed"] for r in v],
+                      "spread": round(max(xs) - min(xs), 6)}
     bmap = {r["seed"]: r["value"] for r in by[base] if r["seed"] is not None}
     cmap = {r["seed"]: r["value"] for r in by[cand] if r["seed"] is not None}
     matched = sorted(set(bmap) & set(cmap), key=str)
@@ -657,9 +689,29 @@ def cmd_compare(a):
         nmap = {r["seed"]: r["value"] for r in by[noise] if r["seed"] is not None}
         nm = sorted(set(bmap) & set(nmap), key=str)
         noise_floor = abs(mean([nmap[s] - bmap[s] for s in nm])) if len(nm) >= 3 else abs(mean(nv) - mean(av))
+    # harvestwright: paper-2608.18066 https://arxiv.org/abs/2608.18066 tier - 2026-12-16
+    # a candidate can tie on the mean while its seeds swing far wider; say so (does not change the verdict)
+    bsd, csd = summary[base]["sd"], summary[cand]["sd"]
+    # one-sided F test on the variance ratio; --max-sd-ratio stays as a floor on the effect size
+    dfc, dfb = len(by[cand]) - 1, len(by[base]) - 1
+    f_p = f_sf((csd / bsd) ** 2, dfc, dfb) if bsd > 0 else 0.0
+    if ((bsd > 0 and csd / bsd >= a.max_sd_ratio) or (bsd == 0 and csd > 0)) and f_p < 0.05:
+        fs.append(finding("variance-up", "candidate sd %.6g is %s the baseline's %.6g (spread %.6g vs %.6g); rerun "
+                          "more seeds and report the worst run next to the mean"
+                          % (csd, "%.2fx" % (csd / bsd) if bsd else "above", bsd, summary[cand]["spread"],
+                             summary[base]["spread"]), sd_ratio=round(csd / bsd, 3) if bsd else None,
+                          f_p=round(f_p, 6)))
+    sp_path = find_spec(a.inputs[0])
+    stateful = bool(sp_path and load_json(sp_path).get("stateful"))
+    orders = {k: {r["order"] for r in by[k] if r["order"] is not None} for k in by}
+    others = [k for k in (base, noise) if k]
+    one_order = len(orders[cand]) == 1 and any(len(orders[k]) > 1 for k in others)
+    if one_order or (stateful and not any(orders.values())):
+        fs.append(finding("one-order", "the candidate ran in one task order (or no order is recorded for a stateful "
+                          "method); rerun it on shuffled orders, since a stateful method's score can depend on order"))
     min_effect = a.min_effect
     if min_effect is None:
-        sp = find_spec(a.inputs[0])
+        sp = sp_path
         if sp:
             min_effect = load_json(sp).get("min_effect")
             _, sfs = spec_findings(a.inputs[0])
@@ -1030,6 +1082,8 @@ def build():
     c.add_argument("--metric", required=True)
     c.add_argument("--baseline", help="baseline arm name (default: first arm seen)")
     c.add_argument("--noise-arm", help="arm that reran the baseline with no change (noise floor)")
+    c.add_argument("--max-sd-ratio", type=float, default=1.5,
+                   help="flag variance-up when candidate sd / baseline sd reaches this (default 1.5)")
     c.add_argument("--min-effect", type=float, help="smallest gain worth acting on (default: spec.json)")
     c.add_argument("--lower-better", action="store_true")
     c.add_argument("--alpha", type=float, default=0.05)
