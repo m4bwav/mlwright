@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261217-2 · 2026-12-17 · repro refuses duplicate claims and null run hashes
+- because: independent check of C-20261217-1 (duplicates were last-wins, a null sha256 skipped the hash check, `tolerance` fell back to --tol with only a vague warning).
+- files: scripts/mw.py, tests/test_mw.py
+- `duplicate-claim`, `run-bad` for a null sha256, `tolerance` alias with `tol-alias`.
+
 ### C-20261217-1 · 2026-12-17 · repro takes per-claim acceptance rules (paper harvest)
 - because: arXiv:2607.02134 (R-20261217-2: self-chosen acceptance rules drift between runs and passed results outside the paper's accuracy class); a per-claim `tol` was silently ignored.
 - files: scripts/mw.py, SKILL.md, RESEARCH.md, tests/test_mw.py

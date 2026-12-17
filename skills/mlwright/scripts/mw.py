@@ -3,7 +3,7 @@
 # harvestwright: paper 2611.31027 https://arxiv.org/abs/2611.31027 tier - 2026-12-16 (run --stop-when-settled: fixed interim looks, Bonferroni t-interval)
 # changed: harvestwright: 2611.08452 https://arxiv.org/abs/2611.08452 tier - 2026-12-16 (repro: per-seed lists, Student-t prediction interval, structured deviations)
 # changed: harvestwright: 2608.18066 https://arxiv.org/abs/2608.18066 tier - 2026-12-16 (compare: spread, variance-up F test, one-order)
-# changed: harvestwright: 2607.02134 https://arxiv.org/abs/2607.02134 tier - 2026-12-17 (repro: per-claim tol, kind, rule, where; run hash recheck)
+# changed: harvestwright: 2607.02134 https://arxiv.org/abs/2607.02134 tier - 2026-12-17 (repro: per-claim tol, kind, rule, where; run hash recheck; duplicates, null sha256, tolerance alias)
 """mw.py: experiment records for ML work. Python 3.9+, standard library only.
 
 Verbs (all print JSON with findings and hints):
@@ -921,10 +921,22 @@ def claim_specs(obj):
         for c in obj["claims"]:
             if not isinstance(c, dict) or "name" not in c:
                 raise ValueError("each claim needs a name")
-            extra = sorted(k for k in c if k not in CLAIM_KEYS)
+            extra = sorted(k for k in c if k not in CLAIM_KEYS and k != "tolerance")
             if extra:
                 unknown.append({"name": c["name"], "keys": extra})
-            specs[c["name"]] = c
+            c = dict(c)
+            if "tolerance" in c and "tol" not in c:
+                c["tol"] = c["tolerance"]
+                c["_alias"] = True
+            key = c["name"]
+            if key in specs:
+                specs[key]["_dup"] = True
+                c["_dup"] = True
+                n = 2
+                while "%s#%d" % (key, n) in specs:
+                    n += 1
+                key = "%s#%d" % (key, n)
+            specs[key] = c
         return specs, unknown
     flat, _ = claim_map(obj)
     return {k: {"name": k, "value": v} for k, v in flat.items()}, unknown
@@ -951,6 +963,8 @@ def check_run(run, base):
     if isinstance(run, str):
         path, want = run, None
     elif isinstance(run, dict) and isinstance(run.get("path"), str):
+        if "sha256" in run and not isinstance(run["sha256"], str):
+            return "run-bad", "run sha256 is null or not a string; record the hash or give the path alone"
         path, want = run["path"], run.get("sha256")
     else:
         return "run-bad", "run is a path or {path, sha256}"
@@ -1077,7 +1091,9 @@ def cmd_repro(a):
     def err(code, name):
         errs.setdefault(code, []).append(name)
 
-    for name, spec in claims.items():
+    aliased = [s.get("name") for s in claims.values() if s.get("_alias")]
+    for key, spec in claims.items():
+        name = spec.get("name", key)
         kind = spec.get("kind", "numeric")
         cv = spec.get("value")
         tol, tol_bad = tol_for(spec, a.tol)
@@ -1087,7 +1103,11 @@ def cmd_repro(a):
         if kind != "numeric":
             extra["rule"] = spec.get("rule")
         entry = got.get(name)
-        if name not in got:
+        if spec.get("_dup"):
+            err("duplicate-claim", name)
+            row = {"name": name, "claimed": cv, "got": None, "rel_diff": None, "pass": False,
+                   "note": "claim name appears more than once; each row fails until the names are unique"}
+        elif name not in got:
             missing.append(name)
             row = {"name": name, "claimed": cv, "got": None, "rel_diff": None, "pass": False, "note": "not measured"}
         elif kind not in CLAIM_KINDS:
@@ -1136,12 +1156,16 @@ def cmd_repro(a):
              "evidence-missing": "give structural and distributional rows {pass, evidence} in got.json",
              "run-missing": "the run named in got.json is gone; rerun or point at the manifest that produced the value",
              "run-hash-changed": "the run file was edited after its hash was recorded; the value is not traceable",
+             "duplicate-claim": "give each claim a unique name; duplicates are not merged or overwritten",
              "run-bad": "run is a manifest path or {path, sha256} with 12+ hex characters"}
     for code, names in errs.items():
         fs.append(finding(code, hints[code], "error", names=names))
     if unknown:
         fs.append(finding("unknown-claim-key", "claim keys are name, value, tol, kind, rule, where; "
-                          "other keys are ignored", names=unknown))
+                          "other keys are ignored (a missing tol falls back to --tol %g)" % a.tol, names=unknown))
+    if aliased:
+        fs.append(finding("tol-alias", "'tolerance' was read as 'tol'; write 'tol' (without either, --tol %g applies)"
+                          % a.tol, names=aliased))
     if not devs:
         fs.append(finding("no-deviations", "list every way your setup differs from the paper (data version, "
                           "epochs, hardware, library versions, upstream SHA) under 'deviations' in got.json"))

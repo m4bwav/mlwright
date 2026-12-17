@@ -1,5 +1,5 @@
 # changed: harvestwright: 2611.08452 https://arxiv.org/abs/2611.08452 tier - 2026-12-16 (repro per-seed interval tests)
-# changed: harvestwright: 2607.02134 https://arxiv.org/abs/2607.02134 tier - 2026-12-17 (repro per-claim rule tests)
+# changed: harvestwright: 2607.02134 https://arxiv.org/abs/2607.02134 tier - 2026-12-17 (repro per-claim rule tests; duplicates, null sha256, tolerance alias)
 import json
 import os
 import shutil
@@ -596,11 +596,32 @@ class ReproClaimRules(unittest.TestCase):
             self.assertIn(c, self.codes(o))
 
     def test_unknown_key_warns(self):
-        code, o = self._repro([{"name": "a", "value": 1.0, "tolerance": 0.5}], {"a": 1.0})
+        code, o = self._repro([{"name": "a", "value": 1.0, "tolrance": 0.5}], {"a": 1.0})
         self.assertEqual(code, 0)
         f = [x for x in o["findings"] if x["code"] == "unknown-claim-key"][0]
         self.assertEqual(f["level"], "warn")
-        self.assertEqual(f["names"], [{"name": "a", "keys": ["tolerance"]}])
+        self.assertEqual(f["names"], [{"name": "a", "keys": ["tolrance"]}])
+        self.assertIn("--tol 0.05", f["hint"])
+
+    def test_tolerance_alias(self):
+        code, o = self._repro([{"name": "a", "value": 1.0, "tolerance": 0.5}], {"a": 1.3})
+        self.assertTrue(o["rows"][0]["pass"])
+        self.assertEqual(o["rows"][0]["tol_used"], 0.5)
+        self.assertIn("tol-alias", self.codes(o))
+        self.assertNotIn("unknown-claim-key", self.codes(o))
+
+    def test_duplicate_claim_fails_both(self):
+        code, o = self._repro([{"name": "a", "value": 1.0}, {"name": "a", "value": 2.0}], {"a": 1.0})
+        self.assertEqual(code, 1)
+        self.assertEqual([(r["name"], r["pass"]) for r in o["rows"]], [("a", False), ("a", False)])
+        self.assertIn("duplicate-claim", self.codes(o))
+
+    def test_run_null_sha_refused(self):
+        write(os.path.join(self.d, "run.json"), "{}")
+        code, o = self._repro([{"name": "a", "value": 1.0}],
+                              {"a": {"value": 1.0, "run": {"path": "run.json", "sha256": None}}})
+        self.assertFalse(o["rows"][0]["pass"])
+        self.assertIn("run-bad", self.codes(o))
 
     def test_run_hash(self):
         rf = os.path.join(self.d, "run.json")
