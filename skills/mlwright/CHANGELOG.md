@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261217-1 · 2026-12-17 · repro takes per-claim acceptance rules (paper harvest)
+- because: arXiv:2607.02134 (R-20261217-2: self-chosen acceptance rules drift between runs and passed results outside the paper's accuracy class); a per-claim `tol` was silently ignored.
+- files: scripts/mw.py, SKILL.md, RESEARCH.md, tests/test_mw.py
+- per-claim `tol`, `kind` (numeric, structural, distributional with a `rule`), `where`; got rows may name a `run` whose hash is rechecked; unknown claim keys warn.
+
 ### C-20261216-3 · 2026-12-16 · compare flags a candidate whose seeds swing wider (paper harvest)
 - because: arXiv:2608.18066 (a method can tie on the mean while its per-seed sd triples; stateful methods also depend on task order); compare printed sd without saying so.
 - files: scripts/mw.py, SKILL.md, tests/test_mw.py, tests/fixtures/runs_map.json

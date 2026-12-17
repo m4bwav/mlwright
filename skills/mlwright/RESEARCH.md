@@ -26,6 +26,18 @@ Testing: `bootstrap confidence interval seeds deep learning evaluation`; `paired
 
 ## Findings log
 
+### R-20261217-3 · 2026-12-17 · Practice: a judge-scored metric is a noisy estimate
+- Track: practice
+- harvestwright: 2607.05391 https://arxiv.org/abs/2607.05391 tier - 2026-12-17
+- Summary: Taking the expectation over a judge's score-token probabilities instead of its top label gives continuous scores and removes ties. On our held-out 30 labelled pairs it removed every tie but did not beat a dedicated decision model (0.933 vs 0.967 accuracy), and rewording the rubric alone moved accuracy by 0.07. Rule for mlwright: treat a judge-scored metric like a seed-dependent one: score repeatedly, report the spread, and hold the rubric text fixed (record it in the manifest) across arms.
+- Sources: https://arxiv.org/abs/2607.05391
+
+### R-20261217-2 · 2026-12-17 · Practice: fix each claim's acceptance rule from the paper before the run
+- Track: practice
+- harvestwright: 2607.02134 https://arxiv.org/abs/2607.02134 tier - 2026-12-17
+- Summary: Coding agents replicating scientific ML papers (12 runs, four papers) all reached the completion gate, but independent runs picked different rule types for the same claim (numeric vs structural), and 2 of 39 scalar observations counted as matched although they fell outside the paper's own accuracy class, because the agent's recorded rule was looser. No prompt-only baseline, so the finding is descriptive. Rule for mlwright: each claim carries its own tolerance taken from the paper (reported sd or precision), a kind, and for structural or distributional claims a written rule; each got value links to the run that produced it. `mw.py repro` 0.1.10 reads these per claim.
+- Sources: https://arxiv.org/abs/2607.02134
+
 ### R-20261217-1 · 2026-12-17 · Practice: evolved-harness gains that only show at pass@k are sampling
 - Track: practice
 - harvestwright: 2607.12227 https://arxiv.org/abs/2607.12227 tier - 2026-12-17

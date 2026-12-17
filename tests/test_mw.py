@@ -1,4 +1,5 @@
 # changed: harvestwright: 2611.08452 https://arxiv.org/abs/2611.08452 tier - 2026-12-16 (repro per-seed interval tests)
+# changed: harvestwright: 2607.02134 https://arxiv.org/abs/2607.02134 tier - 2026-12-17 (repro per-claim rule tests)
 import json
 import os
 import shutil
@@ -529,6 +530,100 @@ class Curve(unittest.TestCase):
         write(os.path.join(self.d, "one.json"), json.dumps([{"arm": "a", "seed": 0, "calls": 1, "score": 1}]))
         code, o = run(["curve", "one.json", "--metric", "score", "--cost-key", "calls"], self.d)
         self.assertEqual(code, 2)
+
+
+class ReproClaimRules(unittest.TestCase):
+    """repro per-claim tol, kind, rule, where and run hashes (arXiv:2607.02134)."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def _repro(self, claims, got, *extra):
+        c = os.path.join(self.d, "c.json")
+        g = os.path.join(self.d, "g.json")
+        write(c, json.dumps({"claims": claims}))
+        write(g, json.dumps(dict(got, deviations=["none"])))
+        return run(["repro", c, g] + list(extra), self.d)
+
+    def codes(self, o):
+        return [f["code"] for f in o["findings"]]
+
+    def test_per_claim_tol_overrides_global(self):
+        code, o = self._repro([{"name": "err", "value": 0.01, "tol": 0.5, "where": "Table 1"},
+                               {"name": "coef", "value": -0.1, "tol": 0.02}],
+                              {"err": 0.014, "coef": -0.103}, "--tol", "0.05")
+        r = {x["name"]: x for x in o["rows"]}
+        self.assertTrue(r["err"]["pass"])
+        self.assertEqual(r["err"]["tol_used"], 0.5)
+        self.assertEqual(r["err"]["where"], "Table 1")
+        self.assertFalse(r["coef"]["pass"])
+        self.assertEqual(code, 1)
+
+    def test_tol_zero_is_exact(self):
+        code, o = self._repro([{"name": "a", "value": 0.5, "tol": 0}, {"name": "b", "value": 0.5, "tol": 0}],
+                              {"a": 0.5, "b": 0.5001})
+        r = {x["name"]: x["pass"] for x in o["rows"]}
+        self.assertEqual(r, {"a": True, "b": False})
+
+    def test_bad_tol_fails_row(self):
+        for bad in (-0.1, "0.1"):
+            code, o = self._repro([{"name": "a", "value": 1.0, "tol": bad}], {"a": 1.0})
+            self.assertFalse(o["rows"][0]["pass"])
+            self.assertIn("bad-tol", self.codes(o))
+        c = os.path.join(self.d, "nan.json")
+        write(c, '{"claims": [{"name": "a", "value": 1.0, "tol": NaN}]}')
+        g = os.path.join(self.d, "g2.json")
+        write(g, json.dumps({"a": 1.0, "deviations": ["none"]}))
+        code, o = run(["repro", c, g], self.d)
+        self.assertFalse(o["rows"][0]["pass"])
+        self.assertIn("bad-tol", self.codes(o))
+        code, o = run(["repro", c, g, "--tol", "-1"], self.d)
+        self.assertEqual(code, 2)
+
+    def test_structural_needs_rule_and_evidence(self):
+        code, o = self._repro([{"name": "s", "kind": "structural", "rule": "3 nonzero terms"},
+                               {"name": "n", "kind": "structural", "rule": "ordering holds"},
+                               {"name": "r", "kind": "distributional"},
+                               {"name": "k", "kind": "visual", "value": 1}],
+                              {"s": {"pass": True, "evidence": "x, y, xz nonzero"}, "n": 1,
+                               "r": {"pass": True, "evidence": "KS 0.05"}, "k": 1})
+        r = {x["name"]: x["pass"] for x in o["rows"]}
+        self.assertEqual(r, {"s": True, "n": False, "r": False, "k": False})
+        for c in ("evidence-missing", "rule-missing", "bad-kind"):
+            self.assertIn(c, self.codes(o))
+
+    def test_unknown_key_warns(self):
+        code, o = self._repro([{"name": "a", "value": 1.0, "tolerance": 0.5}], {"a": 1.0})
+        self.assertEqual(code, 0)
+        f = [x for x in o["findings"] if x["code"] == "unknown-claim-key"][0]
+        self.assertEqual(f["level"], "warn")
+        self.assertEqual(f["names"], [{"name": "a", "keys": ["tolerance"]}])
+
+    def test_run_hash(self):
+        rf = os.path.join(self.d, "run.json")
+        write(rf, json.dumps({"metric": 0.9}))
+        h = subprocess.run([sys.executable, "-c", "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb')"
+                            ".read()).hexdigest())", rf], capture_output=True, text=True).stdout.strip()
+        claims = [{"name": "acc", "value": 0.9}]
+        code, o = self._repro(claims, {"acc": {"value": 0.9, "run": {"path": "run.json", "sha256": h[:12]}}})
+        self.assertEqual(code, 0)
+        code, o = self._repro(claims, {"acc": {"value": 0.9, "run": "run.json"}})
+        self.assertEqual(code, 0)
+        write(rf, json.dumps({"metric": 0.91}))
+        code, o = self._repro(claims, {"acc": {"value": 0.9, "run": {"path": "run.json", "sha256": h}}})
+        self.assertFalse(o["rows"][0]["pass"])
+        self.assertIn("run-hash-changed", self.codes(o))
+        code, o = self._repro(claims, {"acc": {"value": 0.9, "run": "gone.json"}})
+        self.assertFalse(o["rows"][0]["pass"])
+        self.assertIn("run-missing", self.codes(o))
+
+    def test_empty_claim_list(self):
+        code, o = self._repro([], {"a": 1.0})
+        self.assertEqual(code, 2)
+        self.assertEqual(o["findings"][0]["code"], "no-claims")
 
 
 if __name__ == "__main__":

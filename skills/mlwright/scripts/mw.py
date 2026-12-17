@@ -3,6 +3,7 @@
 # harvestwright: paper 2611.31027 https://arxiv.org/abs/2611.31027 tier - 2026-12-16 (run --stop-when-settled: fixed interim looks, Bonferroni t-interval)
 # changed: harvestwright: 2611.08452 https://arxiv.org/abs/2611.08452 tier - 2026-12-16 (repro: per-seed lists, Student-t prediction interval, structured deviations)
 # changed: harvestwright: 2608.18066 https://arxiv.org/abs/2608.18066 tier - 2026-12-16 (compare: spread, variance-up F test, one-order)
+# changed: harvestwright: 2607.02134 https://arxiv.org/abs/2607.02134 tier - 2026-12-17 (repro: per-claim tol, kind, rule, where; run hash recheck)
 """mw.py: experiment records for ML work. Python 3.9+, standard library only.
 
 Verbs (all print JSON with findings and hints):
@@ -901,6 +902,80 @@ def claim_map(obj):
     raise ValueError("expected {name: value}, {claims: [...]} or a manifest")
 
 
+# harvestwright: 2607.02134 https://arxiv.org/abs/2607.02134 tier - 2026-12-17 (per-claim acceptance rules)
+CLAIM_KEYS = ("name", "value", "tol", "kind", "rule", "where")
+CLAIM_KINDS = ("numeric", "structural", "distributional")
+GOT_KEYS = ("name", "value", "run", "pass", "evidence")
+
+
+def _got_entry(v):
+    return _num(v) or _numlist(v) or isinstance(v, list) or (
+        isinstance(v, dict) and any(k in v for k in ("value", "pass", "evidence", "run")))
+
+
+def claim_specs(obj):
+    """Claims as {name: spec}. A {claims: [...]} row may carry tol, kind, rule, where; other keys are listed."""
+    unknown = []
+    if isinstance(obj, dict) and isinstance(obj.get("claims"), list):
+        specs = {}
+        for c in obj["claims"]:
+            if not isinstance(c, dict) or "name" not in c:
+                raise ValueError("each claim needs a name")
+            extra = sorted(k for k in c if k not in CLAIM_KEYS)
+            if extra:
+                unknown.append({"name": c["name"], "keys": extra})
+            specs[c["name"]] = c
+        return specs, unknown
+    flat, _ = claim_map(obj)
+    return {k: {"name": k, "value": v} for k, v in flat.items()}, unknown
+
+
+def got_entries(obj):
+    """Got values as {name: number | list | {value, run, pass, evidence}} plus deviations."""
+    if isinstance(obj, dict) and isinstance(obj.get("claims"), list):
+        res = {}
+        for c in obj["claims"]:
+            if isinstance(c, dict) and "name" in c:
+                res[c["name"]] = {k: v for k, v in c.items() if k != "name"}
+        return res, obj.get("deviations")
+    if isinstance(obj, dict) and isinstance(obj.get("metrics"), dict):
+        return dict(obj["metrics"]), obj.get("deviations")
+    if isinstance(obj, dict):
+        return {k: v for k, v in obj.items() if k != "deviations" and _got_entry(v)}, obj.get("deviations")
+    raise ValueError("expected {name: value}, {claims: [...]} or a manifest")
+
+
+def check_run(run, base):
+    """A got row's run: a path (must exist) or {path, sha256} (rehashed; a 12+ char prefix is enough).
+    Returns (code, note) for a failure or None."""
+    if isinstance(run, str):
+        path, want = run, None
+    elif isinstance(run, dict) and isinstance(run.get("path"), str):
+        path, want = run["path"], run.get("sha256")
+    else:
+        return "run-bad", "run is a path or {path, sha256}"
+    full = path if os.path.isabs(path) else os.path.join(base, path)
+    if not os.path.isfile(full):
+        return "run-missing", "run file not found: %s" % path
+    if want is not None:
+        want = str(want).lower()
+        if len(want) < 12:
+            return "run-bad", "run sha256 needs at least 12 hex characters"
+        if not sha256_file(full).startswith(want):
+            return "run-hash-changed", "run file changed since its sha256 was recorded: %s" % path
+    return None
+
+
+def tol_for(spec, default):
+    """Per-claim tol if given, else --tol. Returns (tol, error note)."""
+    if "tol" not in spec:
+        return default, None
+    t = spec["tol"]
+    if not _num(t) or not math.isfinite(float(t)) or t < 0:
+        return None, "tol must be a finite number >= 0 (got %r)" % (t,)
+    return float(t), None
+
+
 # harvestwright: 2611.08452 https://arxiv.org/abs/2611.08452 tier - 2026-12-16
 LOWER_BETTER_HINTS = ("mae", "mse", "rmse", "loss", "error", "err", "perplexity", "ppl", "wer", "cer", "latency")
 
@@ -942,10 +1017,48 @@ def check_deviations(devs):
     return fs
 
 
+def numeric_row(name, cv, gv, tol, a, lower):
+    """One numeric claim against a single value or a per-seed list; returns the row dict."""
+    if isinstance(gv, list):
+        if not gv or not _numlist(gv):
+            return {"name": name, "claimed": cv, "got": gv, "rel_diff": None, "pass": False,
+                    "note": "per-seed list is empty" if not gv else "per-seed list must hold numbers only"}
+        if not all(math.isfinite(float(x)) for x in gv):
+            return {"name": name, "claimed": cv, "got": [x if math.isfinite(float(x)) else None for x in gv],
+                    "rel_diff": None, "pass": False, "note": "non-finite seed value (NaN or inf)"}
+        if len(gv) == 1:
+            gv = gv[0]
+        else:
+            lb = is_lower_better(name, lower)
+            m, sd, lo, hi, floored = seed_interval([float(x) for x in gv], float(cv), a.level, tol)
+            ok = lo <= float(cv) <= hi
+            note = "inside %g%% prediction interval of %d seeds" % (a.level * 100, len(gv))
+            if not ok:
+                better = (float(cv) < lo) if lb else (float(cv) > hi)
+                note = ("claim is better than the seeds support (overclaim)" if better
+                        else "claim is worse than the seeds (seeds beat the paper)")
+            return {"name": name, "claimed": cv, "got": round(m, 6), "n": len(gv), "sd": round(sd, 6),
+                    "interval": [round(lo, 6), round(hi, 6)], "level": a.level,
+                    "floored_by_tol": floored, "direction": "lower-better" if lb else "higher-better",
+                    "rel_diff": round(abs(m - float(cv)) / (abs(float(cv)) or 1.0), 6),
+                    "pass": bool(ok), "note": note}
+    if not _num(gv) or not math.isfinite(float(gv)):
+        return {"name": name, "claimed": cv, "got": gv if _num(gv) and math.isfinite(float(gv)) else None,
+                "rel_diff": None, "pass": False, "note": "got is not a finite number"}
+    if isinstance(cv, int) and isinstance(gv, int) and not isinstance(cv, bool):
+        ok, rd, note = cv == gv, (abs(gv - cv) / abs(cv) if cv else (0.0 if gv == cv else None)), "integer: exact match"
+    else:
+        denom = abs(float(cv)) if cv else 1.0
+        rd = abs(float(gv) - float(cv)) / denom
+        ok, note = rd <= tol, "relative to claimed" if cv else "claimed is 0: absolute difference"
+    return {"name": name, "claimed": cv, "got": gv,
+            "rel_diff": None if rd is None else round(rd, 6), "pass": bool(ok), "note": note}
+
+
 def cmd_repro(a):
     try:
-        claims, _ = claim_map(load_json(a.claims))
-        got, devs = claim_map(load_json(a.got))
+        claims, unknown = claim_specs(load_json(a.claims))
+        got, devs = got_entries(load_json(a.got))
     except (ValueError, OSError, KeyError, TypeError) as e:
         return out({"ok": False, "findings": [finding("bad-input", str(e), "error")]}, 2)
     if not claims:
@@ -955,51 +1068,80 @@ def cmd_repro(a):
     lower = None if a.lower_better is None else set(x.strip() for x in a.lower_better.split(",") if x.strip())
     if not 0 < a.level < 1:
         return out({"ok": False, "findings": [finding("bad-level", "--level is a fraction such as 0.95", "error")]}, 2)
+    if not math.isfinite(a.tol) or a.tol < 0:
+        return out({"ok": False, "findings": [finding("bad-tol", "--tol is a finite number >= 0", "error")]}, 2)
+    base = os.path.dirname(os.path.abspath(a.got))
     rows, missing = [], []
-    for name, cv in claims.items():
+    errs = {}  # code -> names
+
+    def err(code, name):
+        errs.setdefault(code, []).append(name)
+
+    for name, spec in claims.items():
+        kind = spec.get("kind", "numeric")
+        cv = spec.get("value")
+        tol, tol_bad = tol_for(spec, a.tol)
+        extra = {"kind": kind, "tol_used": tol}
+        if "where" in spec:
+            extra["where"] = spec["where"]
+        if kind != "numeric":
+            extra["rule"] = spec.get("rule")
+        entry = got.get(name)
         if name not in got:
             missing.append(name)
-            rows.append({"name": name, "claimed": cv, "got": None, "rel_diff": None, "pass": False,
-                         "note": "not measured"})
-            continue
-        gv = got[name]
-        if isinstance(gv, list):
-            if not gv or not _numlist(gv):
-                rows.append({"name": name, "claimed": cv, "got": gv, "rel_diff": None, "pass": False,
-                             "note": "per-seed list is empty" if not gv else "per-seed list must hold numbers only"})
-                continue
-            if not all(math.isfinite(float(x)) for x in gv):
-                rows.append({"name": name, "claimed": cv, "got": [x if math.isfinite(float(x)) else None for x in gv],
-                             "rel_diff": None, "pass": False, "note": "non-finite seed value (NaN or inf)"})
-                continue
-            if len(gv) == 1:
-                gv = gv[0]
+            row = {"name": name, "claimed": cv, "got": None, "rel_diff": None, "pass": False, "note": "not measured"}
+        elif kind not in CLAIM_KINDS:
+            err("bad-kind", name)
+            row = {"name": name, "claimed": cv, "got": None, "rel_diff": None, "pass": False,
+                   "note": "kind is one of numeric, structural, distributional"}
+        elif tol_bad:
+            err("bad-tol", name)
+            row = {"name": name, "claimed": cv, "got": None, "rel_diff": None, "pass": False, "note": tol_bad}
+        elif kind != "numeric":
+            rule = str(spec.get("rule") or "").strip()
+            ev = entry.get("evidence") if isinstance(entry, dict) else None
+            verdict = entry.get("pass") if isinstance(entry, dict) else None
+            if not rule:
+                err("rule-missing", name)
+                ok, note = False, "a %s claim needs a 'rule' written before the run" % kind
+            elif not isinstance(verdict, bool) or not str(ev or "").strip():
+                err("evidence-missing", name)
+                ok, note = False, "a %s claim needs got {pass: true|false, evidence: ...}; a number alone does not pass" % kind
             else:
-                lb = is_lower_better(name, lower)
-                m, sd, lo, hi, floored = seed_interval([float(x) for x in gv], float(cv), a.level, a.tol)
-                ok = lo <= float(cv) <= hi
-                note = "inside %g%% prediction interval of %d seeds" % (a.level * 100, len(gv))
-                if not ok:
-                    better = (float(cv) < lo) if lb else (float(cv) > hi)
-                    note = ("claim is better than the seeds support (overclaim)" if better
-                            else "claim is worse than the seeds (seeds beat the paper)")
-                rows.append({"name": name, "claimed": cv, "got": round(m, 6), "n": len(gv), "sd": round(sd, 6),
-                             "interval": [round(lo, 6), round(hi, 6)], "level": a.level,
-                             "floored_by_tol": floored, "direction": "lower-better" if lb else "higher-better",
-                             "rel_diff": round(abs(m - float(cv)) / (abs(float(cv)) or 1.0), 6),
-                             "pass": bool(ok), "note": note})
-                continue
-        if isinstance(cv, int) and isinstance(gv, int) and not isinstance(cv, bool):
-            ok, rd, note = cv == gv, (abs(gv - cv) / abs(cv) if cv else (0.0 if gv == cv else None)), "integer: exact match"
+                ok, note = verdict, "judged by the recorded rule"
+            row = {"name": name, "claimed": cv, "got": entry, "rel_diff": None, "pass": bool(ok), "note": note}
+        elif not _num(cv) or not math.isfinite(float(cv)):
+            err("bad-claim", name)
+            row = {"name": name, "claimed": cv, "got": None, "rel_diff": None, "pass": False,
+                   "note": "a numeric claim needs a finite value"}
         else:
-            denom = abs(float(cv)) if cv else 1.0
-            rd = abs(float(gv) - float(cv)) / denom
-            ok, note = rd <= a.tol, "relative to claimed" if cv else "claimed is 0: absolute difference"
-        rows.append({"name": name, "claimed": cv, "got": gv,
-                     "rel_diff": None if rd is None else round(rd, 6), "pass": bool(ok), "note": note})
+            gv = entry.get("value") if isinstance(entry, dict) else entry
+            row = numeric_row(name, cv, gv, tol, a, lower)
+        if isinstance(entry, dict) and "run" in entry:
+            extra["run"] = entry["run"]
+            bad = check_run(entry["run"], base)
+            if bad:
+                err(bad[0], name)
+                row["pass"] = False
+                row["note"] = row["note"] + "; " + bad[1]
+        row.update(extra)
+        rows.append(row)
     fs = []
     if missing:
         fs.append(finding("missing-claims", "measure every claimed number or say why it cannot be", "error", names=missing))
+    hints = {"bad-kind": "kind is numeric (default), structural or distributional",
+             "bad-tol": "a per-claim tol is a finite number >= 0, taken from the paper's own accuracy class",
+             "bad-claim": "a numeric claim needs a finite 'value'",
+             "rule-missing": "write the acceptance rule for each structural or distributional claim before the run",
+             "evidence-missing": "give structural and distributional rows {pass, evidence} in got.json",
+             "run-missing": "the run named in got.json is gone; rerun or point at the manifest that produced the value",
+             "run-hash-changed": "the run file was edited after its hash was recorded; the value is not traceable",
+             "run-bad": "run is a manifest path or {path, sha256} with 12+ hex characters"}
+    for code, names in errs.items():
+        fs.append(finding(code, hints[code], "error", names=names))
+    if unknown:
+        fs.append(finding("unknown-claim-key", "claim keys are name, value, tol, kind, rule, where; "
+                          "other keys are ignored", names=unknown))
     if not devs:
         fs.append(finding("no-deviations", "list every way your setup differs from the paper (data version, "
                           "epochs, hardware, library versions, upstream SHA) under 'deviations' in got.json"))
