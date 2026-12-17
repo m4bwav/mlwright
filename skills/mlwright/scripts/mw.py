@@ -2,6 +2,7 @@
 # harvestwright: paper 2612.15488 https://arxiv.org/abs/2612.15488 tier - 2026-12-16 (curve: best-so-far vs compute, crossover, iso-score efficiency)
 # harvestwright: paper 2611.31027 https://arxiv.org/abs/2611.31027 tier - 2026-12-16 (run --stop-when-settled: fixed interim looks, Bonferroni t-interval)
 # changed: harvestwright: 2611.08452 https://arxiv.org/abs/2611.08452 tier - 2026-12-16 (repro: per-seed lists, Student-t prediction interval, structured deviations)
+# changed: harvestwright: 2608.18066 https://arxiv.org/abs/2608.18066 tier - 2026-12-16 (compare: spread, variance-up F test, one-order)
 """mw.py: experiment records for ML work. Python 3.9+, standard library only.
 
 Verbs (all print JSON with findings and hints):
