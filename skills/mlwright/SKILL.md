@@ -46,7 +46,7 @@ If the fix needs new code (an out-of-fold rerun, a patched script), write it as 
    - `skip`: worse, or real but under min_effect, or no gain at 5+ seeds.
    - `inconclusive`: inside the no-change noise floor, or CI spans 0 with under 5 seeds; run more.
    It refuses fewer than 3 runs per arm.
-6. Reproduce: `mw.py repro claims.json got.json --tol 0.05` gives claimed vs got per row, relative tolerance (integers exact), missing claims, and the deviations list. Give got.json a list of per-seed values (2+) and a row passes only when the claim lies in the seeds' Student-t prediction interval (`--level 0.95`, `--tol` floors the half-width; M5, arXiv:2611.08452); write deviations as `{what, why, affects, kind}`. Pin the upstream code at a full SHA.
+6. Reproduce: `mw.py repro claims.json got.json --tol 0.05` gives claimed vs got per row, relative tolerance (integers exact), missing claims, and the deviations list. Give got.json a list of per-seed values (2+) and a row passes only when the claim lies in the seeds' Student-t prediction interval (`--level 0.95`, `--tol` floors the half-width; M5, arXiv:2611.08452); write deviations as `{what, why, affects, kind}`. In `{claims: [...]}` give each claim its own `tol` from the paper's reported spread, a `kind` (structural and distributional claims need a `rule` written before the run and a got row `{pass, evidence}`) and a `where`; let got rows name the `run` (manifest or `{path, sha256}`) so repro can recheck it (arXiv:2607.02134). Pin the upstream code at a full SHA.
 7. Report: the verdict, the numbers, the manifest ids, and what evidence would change the decision.
 
 ## Neighbours (call, never copy)
