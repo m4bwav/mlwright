@@ -54,3 +54,10 @@ Testing: `bootstrap confidence interval seeds deep learning evaluation`; `paired
 - Summary: rules from the owner harvest (41 lessons, 36 general), the prior-art scan (name free; neighbours in ai-docs/notes/prior-art.md) and the 10-case bare baseline. Web creation pass owed on the volatile claims. Cost: no new searches.
 - Track: practice
 - Sources: ai-docs/notes/harvest.md, ai-docs/notes/prior-art.md, ai-docs/notes/baseline.md
+
+### R-20261217-2 · 2026-12-17 · Red Queen Godel Machine: co-evolved evaluators
+- Summary: arXiv 2606.26294 co-evolves a grader with the agent, freezing it during a comparison and replacing it only when a challenger agrees better with human grades; beats its fixed-evaluator search baseline at equal search cost but not against best-of-n at matched compute, no seeds. evergreen-test already freezes judges and gates on human-label agreement. New rule worth keeping: when a judge is replaced, rescore the outputs the old judge passed against the human labels (a self-preference check).
+- Track: subject
+- Sources: https://arxiv.org/abs/2606.26294
+- Magnitude: minor
+- Applied: none
