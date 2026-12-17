@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.11] - 2026-12-17
+
+- `mw.py repro`: a claim name used twice fails every such row with `duplicate-claim` (it was silently last-wins); a run `{path, sha256: null}` is refused as `run-bad` (it passed with no hash check); `tolerance` is read as an alias of `tol` with a `tol-alias` warning, and `unknown-claim-key` names the `--tol` fallback. Found by an independent check.
+
 ## [0.1.10] - 2026-12-17
 
 - `mw.py repro` (arXiv:2607.02134): claims in `{claims: [...]}` may carry their own `tol` (it was silently ignored; `--tol` is now the fallback), a `kind` (numeric by default; structural and distributional claims need a `rule` written before the run and a got row `{pass, evidence}`, never a number alone), and a `where` (paper location). Got rows may name a `run` (a manifest path, or `{path, sha256}` with 12+ hex characters) that repro rechecks: `run-missing`, `run-hash-changed`. Unknown claim keys raise `unknown-claim-key` (warn); a negative, NaN or non-numeric `tol` fails its row with `bad-tol`. Rows show `kind`, `tol_used`, `where`, `rule`, `run`. Rows that get the paper's own verdict: 3/6 to 6/6 on the tuning table, 5/7 to 7/7 on a held-out ResNet CIFAR-10 table with tolerances fixed from the paper's reported spread.
