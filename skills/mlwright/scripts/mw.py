@@ -382,7 +382,7 @@ def load_records(paths, metric):
                 raise KeyError("%s: run %s has no metric %r" % (p, it.get("id", "?"), metric))
             recs.append({"arm": it.get("arm") or "default", "seed": it.get("seed"),
                          "value": float(mets[metric]), "id": it.get("id"),
-                         "manifest": "schema_version" in it})
+                         "manifest": "schema_version" in it, "order": it.get("order")})
     return recs
 
 
@@ -625,7 +625,8 @@ def cmd_compare(a):
     for k, v in by.items():
         xs = [r["value"] for r in v]
         summary[k] = {"n": len(xs), "mean": round(mean(xs), 6), "sd": round(sd(xs), 6),
-                      "ci95": [round(x, 6) for x in boot_ci(xs, rng, a.boot)], "seeds": [r["seed"] for r in v]}
+                      "ci95": [round(x, 6) for x in boot_ci(xs, rng, a.boot)], "seeds": [r["seed"] for r in v],
+                      "spread": round(max(xs) - min(xs), 6)}
     bmap = {r["seed"]: r["value"] for r in by[base] if r["seed"] is not None}
     cmap = {r["seed"]: r["value"] for r in by[cand] if r["seed"] is not None}
     matched = sorted(set(bmap) & set(cmap), key=str)
@@ -657,9 +658,25 @@ def cmd_compare(a):
         nmap = {r["seed"]: r["value"] for r in by[noise] if r["seed"] is not None}
         nm = sorted(set(bmap) & set(nmap), key=str)
         noise_floor = abs(mean([nmap[s] - bmap[s] for s in nm])) if len(nm) >= 3 else abs(mean(nv) - mean(av))
+    # harvestwright: paper-2608.18066 https://arxiv.org/abs/2608.18066 tier - 2026-12-16
+    # a candidate can tie on the mean while its seeds swing far wider; say so (does not change the verdict)
+    bsd, csd = summary[base]["sd"], summary[cand]["sd"]
+    if (bsd > 0 and csd / bsd >= a.max_sd_ratio) or (bsd == 0 and csd > 0):
+        fs.append(finding("variance-up", "candidate sd %.6g is %s the baseline's %.6g (spread %.6g vs %.6g); rerun "
+                          "more seeds and report the worst run next to the mean"
+                          % (csd, "%.2fx" % (csd / bsd) if bsd else "above", bsd, summary[cand]["spread"],
+                             summary[base]["spread"]), sd_ratio=round(csd / bsd, 3) if bsd else None))
+    sp_path = find_spec(a.inputs[0])
+    stateful = bool(sp_path and load_json(sp_path).get("stateful"))
+    orders = {k: {r["order"] for r in by[k] if r["order"] is not None} for k in by}
+    others = [k for k in (base, noise) if k]
+    one_order = len(orders[cand]) == 1 and any(len(orders[k]) > 1 for k in others)
+    if one_order or (stateful and not any(orders.values())):
+        fs.append(finding("one-order", "the candidate ran in one task order (or no order is recorded for a stateful "
+                          "method); rerun it on shuffled orders, since a stateful method's score can depend on order"))
     min_effect = a.min_effect
     if min_effect is None:
-        sp = find_spec(a.inputs[0])
+        sp = sp_path
         if sp:
             min_effect = load_json(sp).get("min_effect")
             _, sfs = spec_findings(a.inputs[0])
@@ -1030,6 +1047,8 @@ def build():
     c.add_argument("--metric", required=True)
     c.add_argument("--baseline", help="baseline arm name (default: first arm seen)")
     c.add_argument("--noise-arm", help="arm that reran the baseline with no change (noise floor)")
+    c.add_argument("--max-sd-ratio", type=float, default=1.5,
+                   help="flag variance-up when candidate sd / baseline sd reaches this (default 1.5)")
     c.add_argument("--min-effect", type=float, help="smallest gain worth acting on (default: spec.json)")
     c.add_argument("--lower-better", action="store_true")
     c.add_argument("--alpha", type=float, default=0.05)

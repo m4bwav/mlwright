@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261216-3 · 2026-12-16 · compare flags a candidate whose seeds swing wider (paper harvest)
+- because: arXiv:2608.18066 (a method can tie on the mean while its per-seed sd triples; stateful methods also depend on task order); compare printed sd without saying so.
+- files: scripts/mw.py, SKILL.md, tests/test_mw.py, tests/fixtures/runs_map.json
+- per-arm `spread`, findings `variance-up` (`--max-sd-ratio`, default 1.5) and `one-order`; neither changes the verdict.
+
 ### C-20261216-2 · 2026-12-16 · repro per-seed prediction interval (paper harvest)
 - because: arXiv:2611.08452 (a claim is compatible with a rerun when it lies in the seeds' prediction interval, not within a fixed tolerance of the mean); baseline case M5 (no tolerance reasoning); `repro` crashed on per-seed lists.
 - files: scripts/mw.py, SKILL.md, tests/test_mw.py

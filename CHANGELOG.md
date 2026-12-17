@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.9] - 2026-12-16
+
+- `mw.py compare` (arXiv:2608.18066): each arm shows `spread` (best minus worst run); finding `variance-up` when candidate sd / baseline sd reaches `--max-sd-ratio` (default 1.5), with both sds and spreads, verdict unchanged; records may carry `order`, and finding `one-order` fires when the candidate ran in one order while the baseline or noise arm ran in several, or when spec.json sets `stateful` and no order is recorded. Measured on tests/fixtures/runs_map.json (sd 4.13 vs 1.38): 0 stability findings before, 1 after (ratio 3.0). Held-out, 10 no-change pairs at 5 seeds per arm: 2 false `variance-up` (at n=5 the sd ratio of two equal-noise arms passes 1.5 about one time in five).
+
 ## [0.1.8] - 2026-12-16
 
 - `mw.py repro`: a per-seed list holding NaN or inf fails with its own note (it gave NaN output that was not valid JSON); the half-width floor is `--tol` x |seed mean|, so a claim the same distance above or below the mean gets the same verdict. Found by an independent check.
