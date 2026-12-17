@@ -26,6 +26,12 @@ Testing: `bootstrap confidence interval seeds deep learning evaluation`; `paired
 
 ## Findings log
 
+### R-20261217-1 · 2026-12-17 · Practice: evolved-harness gains that only show at pass@k are sampling
+- Track: practice
+- harvestwright: 2607.12227 https://arxiv.org/abs/2607.12227 tier - 2026-12-17
+- Summary: Harness Evolution, Rethought (arXiv:2607.12227, read 2026-12-17). At matched feedback and inference budget, evolving the agent harness did not beat plain parallel sampling on Terminal-Bench, and the evolved harness gained nothing on a held-out split; its edge appeared only at pass@5, so it came from picking among samples, not from a better harness. Rule for verdicts: a gain that shows when choosing the best of several runs but not in a single run counts as sampling, and the comparison baseline is best-of-n at equal compute (rule 6), scored on tasks the search never saw.
+- Sources: https://arxiv.org/abs/2607.12227
+
 ### R-20261216-1 · 2026-12-16 · Practice: forget and restart in automated search loops
 - Track: practice
 - harvestwright: 2610.20563 https://arxiv.org/abs/2610.20563 tier - 2026-12-16
