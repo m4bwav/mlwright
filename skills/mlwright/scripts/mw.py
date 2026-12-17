@@ -595,6 +595,37 @@ def cmd_run(a):
                 "next": "mw.py compare %s/*.json --metric %s --baseline <arm>" % (a.out, a.metric[0])})
 
 
+def betainc(a, b, x):
+    """Regularized incomplete beta I_x(a, b) by Lentz continued fraction."""
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    if x > (a + 1) / (a + b + 2):
+        return 1.0 - betainc(b, a, 1.0 - x)
+    lfront = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1 - x)
+    tiny = 1e-300
+    c, d = 1.0, 1.0 - (a + b) * x / (a + 1)
+    d = 1.0 / (d if abs(d) > tiny else tiny)
+    h = d
+    for m in range(1, 300):
+        for num in (m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)),
+                    -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1))):
+            d = 1.0 + num * d
+            d = 1.0 / (d if abs(d) > tiny else tiny)
+            c = 1.0 + num / c
+            c = c if abs(c) > tiny else tiny
+            h *= d * c
+        if abs(d * c - 1.0) < 1e-12:
+            break
+    return math.exp(lfront) * h / a
+
+
+def f_sf(f, d1, d2):
+    """P(F(d1, d2) > f)."""
+    return betainc(d2 / 2.0, d1 / 2.0, d2 / (d2 + d1 * f)) if f > 0 else 1.0
+
+
 def cmd_compare(a):
     try:
         recs = load_records(a.inputs, a.metric)
@@ -661,11 +692,15 @@ def cmd_compare(a):
     # harvestwright: paper-2608.18066 https://arxiv.org/abs/2608.18066 tier - 2026-12-16
     # a candidate can tie on the mean while its seeds swing far wider; say so (does not change the verdict)
     bsd, csd = summary[base]["sd"], summary[cand]["sd"]
-    if (bsd > 0 and csd / bsd >= a.max_sd_ratio) or (bsd == 0 and csd > 0):
+    # one-sided F test on the variance ratio; --max-sd-ratio stays as a floor on the effect size
+    dfc, dfb = len(by[cand]) - 1, len(by[base]) - 1
+    f_p = f_sf((csd / bsd) ** 2, dfc, dfb) if bsd > 0 else 0.0
+    if ((bsd > 0 and csd / bsd >= a.max_sd_ratio) or (bsd == 0 and csd > 0)) and f_p < 0.05:
         fs.append(finding("variance-up", "candidate sd %.6g is %s the baseline's %.6g (spread %.6g vs %.6g); rerun "
                           "more seeds and report the worst run next to the mean"
                           % (csd, "%.2fx" % (csd / bsd) if bsd else "above", bsd, summary[cand]["spread"],
-                             summary[base]["spread"]), sd_ratio=round(csd / bsd, 3) if bsd else None))
+                             summary[base]["spread"]), sd_ratio=round(csd / bsd, 3) if bsd else None,
+                          f_p=round(f_p, 6)))
     sp_path = find_spec(a.inputs[0])
     stateful = bool(sp_path and load_json(sp_path).get("stateful"))
     orders = {k: {r["order"] for r in by[k] if r["order"] is not None} for k in by}

@@ -161,10 +161,17 @@ class Compare(unittest.TestCase):
         fx = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "runs_map.json")
         code, o = run(["compare", fx, "--metric", "pass", "--min-effect", "1"], self.d)
         self.assertEqual(code, 0)
+        # sd ratio 3.0 at 3 seeds per arm: F(2,2) p = 0.10, not significant, so no flag
+        self.assertNotIn("variance-up", [x["code"] for x in o["findings"]])
+        self.assertEqual(o["arms"]["cand"]["spread"], 8.26)
+
+    def test_variance_up_when_f_test_significant(self):
+        p = runs_file(self.d, self.rows("base", [0.80, 0.81, 0.80, 0.81, 0.805])
+                      + self.rows("cand", [0.70, 0.90, 0.75, 0.88, 0.80]))
+        _, o = run(["compare", p, "--metric", "auc"], self.d)
         f = [x for x in o["findings"] if x["code"] == "variance-up"]
         self.assertEqual(len(f), 1)
-        self.assertEqual(f[0]["sd_ratio"], 3.0)
-        self.assertEqual(o["arms"]["cand"]["spread"], 8.26)
+        self.assertLess(f[0]["f_p"], 0.05)
 
     def test_no_variance_up_on_equal_sd(self):
         p = runs_file(self.d, self.rows("base", [0.80, 0.81, 0.82]) + self.rows("cand", [0.90, 0.91, 0.92]))
