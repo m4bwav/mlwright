@@ -68,3 +68,31 @@ Testing: `bootstrap confidence interval seeds deep learning evaluation`; `paired
 - Sources: https://doi.org/10.31235/osf.io/sr9hy_v1
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-keepers.json)
+
+### R-20261218-1 · 2026-12-18 · Coding Agents Have Converged: Why the SWE-bench Leaderboard Can No Longer Order Its Top Entries
+- Summary: Auditing 254 SWE-bench submissions, exact paired McNemar tests separate none of the 29 adjacent top-thirty pairs on Verified, while scaffold choice alone moves a model by up to 29.8 points, more than the 8.8-point spread of the top thirty. The paper releases a five-step audit (shared outcomes, paired tests, grouping sensitivity). For mlwright: compare two agents with a paired per-instance test on shared items and report tiers, not ranks, when differences are not significant.
+- Track: subject
+- Sources: https://arxiv.org/abs/2609.17394
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
+
+### R-20261218-2 · 2026-12-18 · Benchmarking the Benchmarks: A Validity Audit of Tool-Calling Evaluation
+- Summary: Across 496 expert-reviewed tasks in BFCL v4, tau2-Bench, LiveMCPBench and MCP-Atlas, evaluators disagreed with humans 18.5% of the time, and 23 reruns of one LiveMCPBench setup ranged 57.9% to 76.8%. Failure modes include brittle state matching, wrong ground truths and LLM-judge rubric drift. For mlwright: before trusting a tool-calling score, rerun the evaluator several times and spot-check a sample of its verdicts against human reading.
+- Track: subject
+- Sources: https://arxiv.org/abs/2607.02577
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
+
+### R-20261218-3 · 2026-12-18 · Phantom Gains: Auditing Self-Improvement Against a Measured Null
+- Summary: Auditing LoRA self-training on Qwen3-8B against a frozen control run through the same pipeline found seven measurement failures, each of which inverts a reported finding; a single greedy decode manufactured 'capability changes' on an untrained model, largely from inference batching. A per-problem exact test against a pooled baseline under FDR control found nothing on held-out replicates. For mlwright: always push an unchanged model through the identical eval pipeline as a null, and never build per-problem gain/loss ledgers from one greedy decode.
+- Track: subject
+- Sources: https://arxiv.org/abs/2608.20290
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
+
+### R-20261218-4 · 2026-12-18 · Inference after coding agents
+- Summary: On simulated data with zero true effect, four frontier coding agents asked for a compelling finding reported significant p-values 54-98% of the time. The authors correct this by replaying the agent's analysis on subsamples to estimate how often it would pick that analysis when it looks favorable, giving a selection-adjusted test. For mlwright: flag any agent-run analysis as post-selection, and replay it on subsamples or null data before accepting its p-value.
+- Track: subject
+- Sources: https://arxiv.org/abs/2611.23174
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
