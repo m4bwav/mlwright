@@ -96,3 +96,17 @@ Testing: `bootstrap confidence interval seeds deep learning evaluation`; `paired
 - Sources: https://arxiv.org/abs/2611.23174
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
+
+### R-20261219-1 · 2026-12-19 · Auditing widely used biomolecular benchmarks reveals systematic data inconsistencies
+- Summary: Widely used benchmarks contain duplicates and inconsistent labels that inflate scores. For mlwright: audit benchmark integrity (duplicates, leakage) before trusting a compare.
+- Track: subject
+- Sources: https://doi.org/10.1039/d6sc01799a
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261219-2 · 2026-12-19 · What Are We Measuring? Trivial Baselines and the Observability Ceiling in Video-Based Mind Wandering Detection
+- Summary: A decade of mind-wandering detectors barely beat trivial baselines once compared properly. For mlwright: always report a trivial baseline next to the model.
+- Track: subject
+- Sources: https://arxiv.org/abs/2612.24386
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
