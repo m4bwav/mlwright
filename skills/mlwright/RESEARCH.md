@@ -110,3 +110,17 @@ Testing: `bootstrap confidence interval seeds deep learning evaluation`; `paired
 - Sources: https://arxiv.org/abs/2612.24386
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261220-1 · 2026-12-20 · One Checkpoint, Many Runs: Recipe Cards for Fine-Tuned Models
+- Summary: Argues fine-tuning setups should report how often a run of the recipe fails, not one checkpoint's score. For mlwright: report run-failure rate across seeds as part of the adopt/skip verdict.
+- Track: subject
+- Sources: https://arxiv.org/abs/2610.16825
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b3-keepers.json)
+
+### R-20261220-2 · 2026-12-20 · tideguard: a decision-aware model-selection harness for data-scarce surveillance forecasting
+- Summary: Rolling-origin benchmark with a baseline-first rule and Model Confidence Set selection. For mlwright: baseline-first plus MCS as the model-choice rule for small forecasting data.
+- Track: subject
+- Sources: https://doi.org/10.5281/zenodo.24245473
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b3-keepers.json)
