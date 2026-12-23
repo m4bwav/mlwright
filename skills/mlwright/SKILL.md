@@ -61,4 +61,4 @@ Split checking, model cards and decision logs: bare runs already did these well 
 
 ## Files
 
-[references/method.md](references/method.md) (checklists, leakage list, stats notes) · [LEARNINGS.md](LEARNINGS.md) · [RESEARCH.md](RESEARCH.md) · [TESTS.md](TESTS.md) · [MAINTENANCE.md](MAINTENANCE.md) (freshness: read `evergreen.json` on use).
+[references/method.md](references/method.md) (checklists, leakage list, stats notes) · [LEARNINGS.md](LEARNINGS.md) · [CHANGELOG.md](CHANGELOG.md) · [RESEARCH.md](RESEARCH.md) · [TESTS.md](TESTS.md) · [MAINTENANCE.md](MAINTENANCE.md) (freshness: read `evergreen.json` on use).
