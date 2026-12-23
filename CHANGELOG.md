@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.12] - 2026-12-22
+
+- `--help` explains `manifest write`, `verify` and `diff`. A test fails when a command has no such line. Reason: `--help` is what an agent reads first, and it printed bare names there, so what a command does had to be guessed or read from the source.
+
 ## [0.1.11] - 2026-12-17
 
 - `mw.py repro`: a claim name used twice fails every such row with `duplicate-claim` (it was silently last-wins); a run `{path, sha256: null}` is refused as `run-bad` (it passed with no hash check); `tolerance` is read as an alias of `tol` with a `tol-alias` warning, and `unknown-claim-key` names the `--tol` fallback. Found by an independent check.
