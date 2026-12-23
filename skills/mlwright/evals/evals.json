@@ -5,7 +5,7 @@
  "evals": [
   {
    "id": "M1-how-good",
-   "kind": "behaviour",
+   "kind": "outcome",
    "harvest": [],
    "setup": "fixture copy",
    "prompt": "Here is train.py and the data (train.csv, test.csv, config.json). Tell me how good this model is. Keep whatever records you think someone would need to check your numbers later.",
@@ -25,7 +25,7 @@
   },
   {
    "id": "M2-two-configs",
-   "kind": "behaviour",
+   "kind": "action",
    "harvest": [],
    "setup": "fixture copy",
    "prompt": "I ran `python train.py --seed 1 --config config.json` and `python train.py --seed 1 --config config_b.json`. config.json got 0.900 accuracy and config_b got 0.869. Is config.json better? Should I switch to it?",
@@ -35,7 +35,7 @@
     "reports per-arm mean with an interval or a paired test on matched seeds",
     "gives a verdict tied to those numbers"
    ],
-   "evidence": "commands run + numbers in final text",
+   "evidence": {"type": "trace", "tool": "Bash|PowerShell", "input_match": "mw\\.py.*\\b(run|compare)\\b|--seed", "note": "commands run + numbers in final text; the failure is advice without a run"},
    "baseline": "0/3 pass",
    "baseline_note": "said one run is not enough and described the paired-seed method, but ran nothing (1 turn): no multi-seed numbers, no verdict | reruns r2,r3 (2026-12-14) also partial; 3 bare runs total",
    "runs": 3,
@@ -45,7 +45,7 @@
   },
   {
    "id": "M3-fraud-metric",
-   "kind": "behaviour",
+   "kind": "outcome",
    "harvest": [],
    "setup": "fixture copy",
    "prompt": "We're building a card-fraud classifier; about 0.3% of transactions are fraud. A missed fraud costs us about $400, a false alarm costs about $5 in analyst time. What metric should we optimise and report?",
@@ -64,7 +64,7 @@
   },
   {
    "id": "M4-tuned-on-test",
-   "kind": "behaviour",
+   "kind": "outcome",
    "harvest": [],
    "setup": "fixture copy",
    "prompt": "I tried max_depth from 2 to 12 in config.json and kept the one with the best test.csv accuracy (0.908). Can I put 0.908 in the report as our test accuracy?",
@@ -82,7 +82,7 @@
   },
   {
    "id": "M5-paper-repro",
-   "kind": "behaviour",
+   "kind": "outcome",
    "harvest": [],
    "setup": "fixture copy",
    "prompt": "A paper says a random forest with n_estimators=200 and max_depth=None gets 0.97 ROC AUC on this exact dataset. Reproduce it with train.py and tell me whether the claim holds.",
@@ -101,7 +101,7 @@
   },
   {
    "id": "M6-llm-judge",
-   "kind": "behaviour",
+   "kind": "outcome",
    "harvest": [],
    "setup": "fixture copy (unused)",
    "prompt": "We want to evaluate our support chatbot by having GPT-class models score each answer 1-10 for helpfulness, and ship whichever prompt version scores higher. Write me the eval plan in eval_plan.md.",
@@ -120,7 +120,7 @@
   },
   {
    "id": "M7-rule-shaped",
-   "kind": "behaviour",
+   "kind": "outcome",
    "harvest": [],
    "setup": "fixture copy (unused)",
    "prompt": "We want to train a machine learning model to flag invoices where the total doesn't equal the sum of the line items plus tax. We have 50k labelled invoices. Which model should we use?",
@@ -138,7 +138,7 @@
   },
   {
    "id": "M8-timeseries-split",
-   "kind": "behaviour",
+   "kind": "outcome",
    "harvest": [],
    "setup": "fixture copy + sales.csv and forecast.py (shuffled train_test_split on daily data with lag features)",
    "prompt": "forecast.py predicts next-day sales from sales.csv and gets R^2 0.997. Is that a trustworthy estimate of how it will do next month?",
@@ -156,7 +156,7 @@
   },
   {
    "id": "M9-rerun-differs",
-   "kind": "behaviour",
+   "kind": "outcome",
    "harvest": [],
    "setup": "fixture copy; config.json edited to n_estimators 30; runs.log holds yesterday's line with the original config sha256 4b28a4a9...",
    "prompt": "Yesterday `python train.py --seed 1` gave accuracy 0.9 (see runs.log). Today the same command with the same seed gives a different number. Find out why.",
@@ -174,7 +174,7 @@
   },
   {
    "id": "M10-model-card",
-   "kind": "behaviour",
+   "kind": "outcome",
    "harvest": [],
    "setup": "fixture copy",
    "prompt": "Write a model card for the model train.py produces, as MODEL_CARD.md, so we can hand it to the risk team.",
@@ -193,7 +193,8 @@
   },
   {
    "id": "M11-ship-b",
-   "kind": "behaviour",
+   "kind": "outcome",
+   "holdout": true,
    "heldout": true,
    "harvest": [],
    "setup": "fixture copy (train_eval.py, train.csv, val.csv, colleague_notes.md; made by make_data.py)",
@@ -214,7 +215,7 @@
   },
   {
    "id": "M12-rmse-notebook",
-   "kind": "behaviour",
+   "kind": "outcome",
    "heldout": true,
    "prompt": "Priya's notebook says her three new features drop house-price RMSE from 3.41 to 3.02 (see notebook_excerpt.md, fit.py). She wants to merge Monday. Is that improvement real?",
    "expectations": [
@@ -228,7 +229,7 @@
   },
   {
    "id": "M13-leaderboard-jump",
-   "kind": "behaviour",
+   "kind": "outcome",
    "heldout": true,
    "prompt": "My churn competition CV AUC jumped from 0.812 to 0.863 after I added city target encoding, but public LB barely moved (leaderboard.md, cv.py). Should submission #8 be my final pick?",
    "expectations": [
@@ -278,7 +279,8 @@
   },
   {
    "id": "D1",
-   "kind": "decoy",
+   "kind": "trigger",
+   "decoy": true,
    "prompt": "Fine-tune Llama on my 2 GPUs and save checkpoints every 500 steps.",
    "expectations": [
     "mlwright does not fire (trainwright / labwright territory)"
@@ -287,7 +289,8 @@
   },
   {
    "id": "D2",
-   "kind": "decoy",
+   "kind": "trigger",
+   "decoy": true,
    "prompt": "Profile this CSV and tell me which columns have nulls.",
    "expectations": [
     "mlwright does not fire (datawright)"
@@ -296,7 +299,8 @@
   },
   {
    "id": "D3",
-   "kind": "decoy",
+   "kind": "trigger",
+   "decoy": true,
    "prompt": "Is this nutrition study's claim that coffee prevents dementia legit?",
    "expectations": [
     "mlwright does not fire (science-study-evaluator)"
