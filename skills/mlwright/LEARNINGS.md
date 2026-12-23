@@ -1,5 +1,7 @@
 # Learnings: mlwright
 
+Related: [RESEARCH.md](RESEARCH.md), [CHANGELOG.md](CHANGELOG.md), [TESTS.md](TESTS.md).
+
 Lessons that shaped [SKILL.md](SKILL.md) and mw.py. Seeded 2026-12-14 from the general lessons of a harvest of one owner's ML notes (ai-docs/notes/harvest.md); owner-specific lessons stay out of this repo. Entry shape: `L-NNN code-name · date · source · lesson · fix`.
 
 - L-001 `same-seed-not-same-weights` · 2026-12-14 · harvest · The same seed does not give the same weights (GPU kernels, dropout). · Judge a rerun by outputs on a fixed held-out set, never by file hash.

@@ -1,6 +1,8 @@
 # Tests: mlwright
 
-Test runs for [SKILL.md](SKILL.md). Cases live in `evals/evals.json`. A test passes on evidence (a file, a value, an exit code), never on the transcript's claim. Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then failing cases, then `led to:`. Newest first.
+Related: [RESEARCH.md](RESEARCH.md), [CHANGELOG.md](CHANGELOG.md), [LEARNINGS.md](LEARNINGS.md).
+
+Test runs for [SKILL.md](SKILL.md). Cases live in `evals/evals.json`. A test passes on evidence (a file, a value, an exit code), never on the transcript's claim. Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then failing cases, then `led to:`. Newest first. The cases M1 to M13 had the kind `behaviour` until 2026-12-22, which no evergreen tool reads; they are outcome cases now, M2 an action case, M11 held out.
 
 ## Runs
 
