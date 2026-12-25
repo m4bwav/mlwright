@@ -51,6 +51,11 @@ class BaseCheck(unittest.TestCase):
                                          "weak-base": ["mmmu", "gpqa"], "no-published": ["bbh"]})
         self.assertEqual((o["wins"], o["wins_that_hold"], o["compared"]), (2, 1, 2))
 
+    def test_a_negative_base_is_no_floor_unless_chance_says_so(self):
+        row = {"name": "reward", "base": -5, "new": 2, "published": -5}
+        self.assertEqual(self.go([row])[1]["findings"], [])
+        self.assertIn("base-at-floor", self.codes(self.go([dict(row, chance=0)])[1]))
+
     def test_a_fair_base_passes(self):
         code, o = self.go({"rows": [{"name": "acc", "base": 71.0, "new": 74.0, "published": 72.0, "chance": 25}]})
         self.assertEqual((code, o["ok"], o["findings"]), (0, True, []))

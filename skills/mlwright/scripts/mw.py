@@ -1096,7 +1096,7 @@ def cmd_basecheck(a):
         sign = -1 if is_lower_better(name, lower) else 1
         won = sign * (new - base) > 0
         row = {"name": name, "base": base, "new": new, "published": pub, "gain": round(new - base, 4), "holds": None}
-        if sign > 0 and base <= (chance or 0):
+        if sign > 0 and (base == 0 if chance is None else base <= chance):
             floor.append(name)
         if pub is None:
             bare.append(name)
