@@ -32,6 +32,48 @@ def rj(path):
         return json.load(f)
 
 
+class BaseCheck(unittest.TestCase):
+    def go(self, rows, *more):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        write(os.path.join(d, "r.json"), json.dumps(rows))
+        return run(["base-check", "r.json", *more], d)
+
+    def codes(self, o):
+        return {f["code"]: f.get("names") for f in o["findings"]}
+
+    def test_a_win_over_a_badly_scored_base_does_not_hold(self):
+        code, o = self.go([{"name": "mmmu", "base": 40.4, "new": 60.7, "published": 77.6},
+                           {"name": "gpqa", "base": 0, "new": 20.2, "published": 11.9},
+                           {"name": "bbh", "base": 48.9, "new": 67.4}])
+        self.assertEqual(code, 1)
+        self.assertEqual(self.codes(o), {"base-at-floor": ["gpqa"], "win-below-published": ["mmmu"],
+                                         "weak-base": ["mmmu", "gpqa"], "no-published": ["bbh"]})
+        self.assertEqual((o["wins"], o["wins_that_hold"], o["compared"]), (2, 1, 2))
+
+    def test_a_fair_base_passes(self):
+        code, o = self.go({"rows": [{"name": "acc", "base": 71.0, "new": 74.0, "published": 72.0, "chance": 25}]})
+        self.assertEqual((code, o["ok"], o["findings"]), (0, True, []))
+
+    def test_no_gain_is_no_win(self):
+        code, o = self.go([{"name": "acc", "base": 71.0, "new": 70.0, "published": 72.0}])
+        self.assertEqual((code, o["wins"], o["wins_that_hold"]), (0, 0, 0))
+
+    def test_lower_is_better(self):
+        code, o = self.go([{"name": "wer", "base": 0.20, "new": 0.10, "published": 0.05}])
+        self.assertEqual(code, 1)
+        self.assertEqual(self.codes(o), {"win-below-published": ["wer"], "weak-base": ["wer"]})
+        self.assertEqual(self.go([{"name": "cost", "base": 5, "new": 3, "published": 5}], "--lower-better", "cost")[0], 0)
+
+    def test_bad_rows_are_refused(self):
+        for rows in ([], {}, [3], [{"name": "a", "base": None, "new": 1}], [{"name": "a", "base": 1, "new": "2"}],
+                     [{"name": "a", "base": 1, "new": float("nan")}],
+                     [{"name": "a", "base": 1, "new": 2}, {"name": "a", "base": 1, "new": 2}]):
+            code, o = self.go(rows)
+            self.assertEqual((code, o["findings"][0]["code"]), (2, "bad-input"), rows)
+        self.assertEqual(self.go([{"name": "a", "base": 1, "new": 2}], "--tol", "nan")[0], 2)
+
+
 class EveryCommandHasAHelpLine(unittest.TestCase):
     def test_help_explains_each_command(self):
         import re

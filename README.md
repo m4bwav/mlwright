@@ -43,6 +43,7 @@ python skills/mlwright/scripts/mw.py repro claims.json got.json --tol 0.05
 | `run` | runs a command once per seed, reads the metric from its output, writes a manifest each (works outside git) |
 | `compare` | arms across matched seeds: mean gap, bootstrap interval, paired sign-flip test, noise floor, verdict |
 | `repro` | claimed vs got per number with a tolerance; refuses an empty claims file |
+| `base-check` | a gain table beside the base's own published scores: which wins only beat a badly scored base |
 
 Every command prints JSON with findings and hints.
 

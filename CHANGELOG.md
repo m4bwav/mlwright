@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.13] - 2026-12-25
+
+- New `mw.py base-check`: puts base, new and the base's own published score side by side and names the gains that only beat a badly scored base. Reason: on eight published model cards all 46 comparable gains beat the base as scored there, and 6 of them beat the base as its maker scored it.
+
 ## [0.1.12] - 2026-12-22
 
 - `--help` explains `manifest write`, `verify` and `diff`. A test fails when a command has no such line. Reason: `--help` is what an agent reads first, and it printed bare names there, so what a command does had to be guessed or read from the source.

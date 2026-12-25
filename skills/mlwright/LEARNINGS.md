@@ -40,3 +40,4 @@ Lessons that shaped [SKILL.md](SKILL.md) and mw.py. Seeded 2026-12-14 from the g
 - L-034 `graded-verdicts` · 2026-12-14 · harvest · Rounding a partial win up overclaims. · adopt / adopt-partly / skip with the numbers.
 - L-035 `new-run-new-name` · 2026-12-14 · harvest · A trainer silently resumed an old run with the same name. · Every run gets a new id or folder; mw.py refuses to overwrite.
 - L-036 `licences-carry-through` · 2026-12-14 · harvest · Non-commercial data or base-model clauses carry into the model. · Record base model and data licences.
+- L-037 `zero-is-the-harness` · 2026-12-25 · harvest · Five public classifier adapters scored 0.000 in a new test although their cards say 0.78 to 0.96: they answer with a space token before the digit, and the test read only the first token. · A score of 0 or chance means read ten raw answers first; reproduce one published number before comparing anything.
