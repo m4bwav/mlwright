@@ -1069,6 +1069,63 @@ def numeric_row(name, cv, gv, tol, a, lower):
             "rel_diff": None if rd is None else round(rd, 6), "pass": bool(ok), "note": note}
 
 
+# harvestwright: inclusionai-uni-merge-qwen3.5 https://huggingface.co/collections/inclusionAI/uni-merge tier - 2026-12-25
+def cmd_basecheck(a):
+    """A gain over a base that scores below its own publisher's figure is first a statement about the harness."""
+    try:
+        rows = load_json(a.rows)
+    except (ValueError, OSError) as e:
+        return out({"ok": False, "findings": [finding("bad-input", str(e), "error")]}, 2)
+    rows = rows.get("rows") if isinstance(rows, dict) else rows
+    if not isinstance(rows, list) or not rows:
+        return out({"ok": False, "findings": [finding(
+            "bad-input", "expected a list of {name, base, new, published, chance}", "error")]}, 2)
+    if not math.isfinite(a.tol) or a.tol < 0:
+        return out({"ok": False, "findings": [finding("bad-tol", "--tol is a finite number >= 0", "error")]}, 2)
+    lower = None if a.lower_better is None else set(x.strip() for x in a.lower_better.split(",") if x.strip())
+    res, floor, weak, hollow, bare, names = [], [], [], [], [], set()
+    for i, r in enumerate(rows):
+        name = r.get("name") if isinstance(r, dict) else None
+        vals = {k: r.get(k) for k in ("base", "new", "published", "chance")} if name else {}
+        bad = [k for k, v in vals.items() if (v is not None or k in ("base", "new")) and not (_num(v) and math.isfinite(v))]
+        if not name or bad or name in names:
+            why = "has no name" if not name else "is listed twice" if name in names else "needs finite numbers for " + ", ".join(bad)
+            return out({"ok": False, "findings": [finding("bad-input", "row %d %s" % (i + 1, why), "error")]}, 2)
+        names.add(name)
+        base, new, pub, chance = (vals[k] for k in ("base", "new", "published", "chance"))
+        sign = -1 if is_lower_better(name, lower) else 1
+        won = sign * (new - base) > 0
+        row = {"name": name, "base": base, "new": new, "published": pub, "gain": round(new - base, 4), "holds": None}
+        if sign > 0 and (base == 0 if chance is None else base <= chance):
+            floor.append(name)
+        if pub is None:
+            bare.append(name)
+        else:
+            row["gain_over_published"] = round(new - pub, 4)
+            row["holds"] = won and sign * (new - pub) > 0
+            if sign * (pub - base) > a.tol * abs(pub):
+                weak.append(name)
+            if won and not row["holds"]:
+                hollow.append(name)
+        res.append(row)
+    fs = []
+    if floor:
+        fs.append(finding("base-at-floor", "the base scores at or below chance: read its raw answers (first token, "
+                          "stripping, template, length cut) before calling it ability", "error", names=floor))
+    if hollow:
+        fs.append(finding("win-below-published", "beats the base as scored here, not the base as its publisher scored it: "
+                          "rerun the base with its own card's settings before quoting the gain", "error", names=hollow))
+    if weak:
+        fs.append(finding("weak-base", "the base scores under its published figure by more than --tol: the harness, "
+                          "split or thinking mode differs", names=weak))
+    if bare:
+        fs.append(finding("no-published", "no published score given; look for one in the base's own card", names=bare))
+    known = [r for r in res if r["holds"] is not None]
+    return out({"ok": not (floor or hollow), "wins": sum(bool(r["holds"]) or r["name"] in hollow for r in known),
+                "wins_that_hold": sum(bool(r["holds"]) for r in known), "compared": len(known), "rows": res, "findings": fs},
+               1 if floor or hollow else 0)
+
+
 def cmd_repro(a):
     try:
         claims, unknown = claim_specs(load_json(a.claims))
@@ -1269,6 +1326,11 @@ def build():
     cv.add_argument("--lower-better", action="store_true")
     cv.set_defaults(fn=cmd_curve)
 
+    b = sub.add_parser("base-check", help="is the base in a gain table scored fairly? base and new beside the base's published score")
+    b.add_argument("rows", help="JSON list of {name, base, new, published, chance}")
+    b.add_argument("--tol", type=float, default=0.1, help="relative gap to the published score that counts as weak")
+    b.add_argument("--lower-better", help="comma list of metrics where lower is better (default: guessed from the name)")
+    b.set_defaults(fn=cmd_basecheck)
     r = sub.add_parser("repro", help="claimed vs got with tolerance or a per-seed prediction interval")
     r.add_argument("claims")
     r.add_argument("got")

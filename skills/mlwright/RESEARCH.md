@@ -26,6 +26,14 @@ Testing: `bootstrap confidence interval seeds deep learning evaluation`; `paired
 
 ## Findings log
 
+### R-20261225-1 · 2026-12-25 · Practice: a large gain can be the base scored badly
+- Track: practice
+- Sources: the eight model cards of https://huggingface.co/collections/inclusionAI/uni-merge and the four Qwen3.5 cards (0.8B, 2B, 4B, 9B) by Qwen, all read 2026-12-25
+- Finding: the cards report merged models at up to +60 points over base. On the 46 rows where Qwen publishes a score for the same benchmark, the merged model beats the base as scored there 46 times and the base as Qwen scored it 6 times. Example, 4B on MMMU: base 40.44, merged 60.67, Qwen's own figure for the base 77.6. The 0.8B base stands at 0.00 on GPQA Diamond; Qwen reports 11.9.
+- Own run, 50 GSM8K test items, 768 new tokens, greedy: the 0.8B base, listed there at 0.00, scores 0.52 in its default (non-thinking) mode and 0.00 with thinking on, where all 50 answers were cut off before the final one. The merged 0.8B model (General-10in1, listed at 46.10) scores 0.40.
+- Limits: Qwen mostly reports thinking mode, and splits or prompts may differ, so the table shows that the setups disagree, not which is right.
+- Effect: `mw.py base-check`, rule 8.
+
 ### R-20261217-3 · 2026-12-17 · Practice: a judge-scored metric is a noisy estimate
 - Track: practice
 - harvestwright: 2607.05391 https://arxiv.org/abs/2607.05391 tier - 2026-12-17
