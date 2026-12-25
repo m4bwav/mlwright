@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261225-2 · 2026-12-25 · score the reference against itself
+- because: L-038.
+- files: SKILL.md (Rules), LEARNINGS.md
+- Rule 8 also covers scores by agreement with a reference model.
+
 ### C-20261225-1 · 2026-12-25 · base-check: is the base in a gain table scored fairly?
 - because: R-20261225-1, L-037; no command or rule looked at the base's side of a claimed gain.
 - files: scripts/mw.py, SKILL.md (Rules), RESEARCH.md, LEARNINGS.md, tests/test_mw.py, README.md

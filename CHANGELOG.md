@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.14] - 2026-12-25
+
+- When models are scored by agreement with a reference model, the reference is scored against itself first. Reason: `generate()` applied a base's own repetition penalty, the comparison did not, and the reference agreed with itself on 0.90 only.
+
 ## [0.1.13] - 2026-12-25
 
 - New `mw.py base-check`: puts base, new and the base's own published score side by side and names the gains that only beat a badly scored base. Reason: on eight published model cards all 46 comparable gains beat the base as scored there, and 6 of them beat the base as its maker scored it.
