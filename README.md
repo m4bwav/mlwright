@@ -17,6 +17,8 @@ claude plugin marketplace add m4bwav/mlwright
 claude plugin install mlwright@mlwright
 ```
 
+Google Antigravity: `agy plugin install https://github.com/m4bwav/mlwright`.
+
 Other agents (Copilot, Codex, Cursor, Gemini CLI): copy `skills/mlwright` into the agent's skills folder.
 
 Python 3.9 or later. `mw.py` uses the standard library only.

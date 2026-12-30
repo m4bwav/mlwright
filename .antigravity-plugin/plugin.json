@@ -1,0 +1,10 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "mlwright",
+  "description": "Machine learning experiments a fresh agent can check: locked spec per question, run manifests pinned to commit, config and data hashes, multi-seed comparisons with bootstrap CI, paired test, noise floor and adopt/skip verdict, paper reproduction tables. mw.py new, lock, manifest, compare, curve, repro; early stop at fixed looks.",
+  "author": {
+    "name": "m4bwav"
+  },
+  "repository": "https://github.com/m4bwav/mlwright",
+  "license": "MIT"
+}
