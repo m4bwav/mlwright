@@ -7,12 +7,12 @@
       "keep": "seed variance, error bars, reproducibility failures, leakage stories, experiment tracking practice"
     },
     {
-      "kind": "arxiv",
-      "categories": [
+      "kind": "papers",
+      "match": "reproducibility, random seeds, data leakage, significance testing",
+      "arxiv": [
         "stat.ML",
         "cs.LG"
       ],
-      "query": "reproducibility OR \"random seeds\" OR \"data leakage\" OR \"significance testing\"",
       "keep": "methods for comparing runs, leakage audits, reporting checklists"
     },
     {

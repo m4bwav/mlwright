@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:`, `files:`, and a sentence on what changed.
 
+### C-20261231-1 · 2026-12-31 · the wish for papers is in a form that is read
+- because: harvestwright reads `kind: papers` with `match` and `arxiv`; no command read the old `kind: arxiv` with a `query`, so no paper scan ever looked for this plugin.
+- files: harvest.json, version files
+- Same subjects and categories as before.
+
 ### C-20261225-2 · 2026-12-25 · score the reference against itself
 - because: L-038.
 - files: SKILL.md (Rules), LEARNINGS.md
