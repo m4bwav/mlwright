@@ -29,7 +29,7 @@ exit 2
 {
   "ok": true,
   "spec": "exp/lr-sweep\\spec.json",
-  "sha256": "e21dd7f8198dba3031c940103a84b40ade731c7d83431ffbffab79b9d7b97607",
+  "sha256": "cf0114747829dd67195422b0866eb5fd1ddeda851b44f6a5225cbbe8ef64e812",
   "findings": []
 }
 exit 0
@@ -87,6 +87,7 @@ exit 0
       "hint": "no git commit: the code version is not pinned; put the code under git and rerun so a fresh agent can check out this exact code"
     }
   ],
+  "settle": null,
   "next": "mw.py compare exp/lr-sweep/runs/*.json --metric auc --baseline <arm>"
 }
 exit 0
@@ -144,6 +145,7 @@ exit 0
       "hint": "no git commit: the code version is not pinned; put the code under git and rerun so a fresh agent can check out this exact code"
     }
   ],
+  "settle": null,
   "next": "mw.py compare exp/lr-sweep/runs/*.json --metric auc --baseline <arm>"
 }
 exit 0
@@ -169,7 +171,8 @@ exit 0
         2,
         3,
         4
-      ]
+      ],
+      "spread": 0.0164
     },
     "candidate": {
       "n": 5,
@@ -185,7 +188,8 @@ exit 0
         2,
         3,
         4
-      ]
+      ],
+      "spread": 0.0164
     }
   },
   "delta": 0.03,
@@ -243,7 +247,9 @@ exit 2
       "got": 75.4,
       "rel_diff": 0.009198,
       "pass": true,
-      "note": "relative to claimed"
+      "note": "relative to claimed",
+      "kind": "numeric",
+      "tol_used": 0.01
     },
     {
       "name": "top5",
@@ -251,7 +257,9 @@ exit 2
       "got": 92.7,
       "rel_diff": 0.002153,
       "pass": true,
-      "note": "relative to claimed"
+      "note": "relative to claimed",
+      "kind": "numeric",
+      "tol_used": 0.01
     },
     {
       "name": "params_m",
@@ -259,7 +267,9 @@ exit 2
       "got": 25,
       "rel_diff": 0.0,
       "pass": true,
-      "note": "integer: exact match"
+      "note": "integer: exact match",
+      "kind": "numeric",
+      "tol_used": 0.01
     }
   ],
   "passed": 3,
@@ -284,7 +294,9 @@ exit 0
       "got": 75.4,
       "rel_diff": 0.009198,
       "pass": false,
-      "note": "relative to claimed"
+      "note": "relative to claimed",
+      "kind": "numeric",
+      "tol_used": 0.005
     },
     {
       "name": "top5",
@@ -292,7 +304,9 @@ exit 0
       "got": 92.7,
       "rel_diff": 0.002153,
       "pass": true,
-      "note": "relative to claimed"
+      "note": "relative to claimed",
+      "kind": "numeric",
+      "tol_used": 0.005
     },
     {
       "name": "params_m",
@@ -300,7 +314,9 @@ exit 0
       "got": 25,
       "rel_diff": 0.0,
       "pass": true,
-      "note": "integer: exact match"
+      "note": "integer: exact match",
+      "kind": "numeric",
+      "tol_used": 0.005
     }
   ],
   "passed": 2,
@@ -398,5 +414,623 @@ exit 1
     }
   ],
   "hint": "one input differs; the metric gap is attributable to it (or to seed noise)"
+}
+exit 0
+=== run-noise
+{
+  "ok": true,
+  "arm": "rerun",
+  "n": 5,
+  "runs": [
+    {
+      "seed": 5,
+      "manifest": "exp/lr-sweep/runs\\rerun-s5.json",
+      "id": "rerun-s5",
+      "metrics": {
+        "auc": 0.8025
+      }
+    },
+    {
+      "seed": 6,
+      "manifest": "exp/lr-sweep/runs\\rerun-s6.json",
+      "id": "rerun-s6",
+      "metrics": {
+        "auc": 0.8059
+      }
+    },
+    {
+      "seed": 7,
+      "manifest": "exp/lr-sweep/runs\\rerun-s7.json",
+      "id": "rerun-s7",
+      "metrics": {
+        "auc": 0.7965
+      }
+    },
+    {
+      "seed": 8,
+      "manifest": "exp/lr-sweep/runs\\rerun-s8.json",
+      "id": "rerun-s8",
+      "metrics": {
+        "auc": 0.7945
+      }
+    },
+    {
+      "seed": 9,
+      "manifest": "exp/lr-sweep/runs\\rerun-s9.json",
+      "id": "rerun-s9",
+      "metrics": {
+        "auc": 0.7993
+      }
+    }
+  ],
+  "findings": [
+    {
+      "code": "no-git",
+      "level": "warn",
+      "hint": "no git commit: the code version is not pinned; put the code under git and rerun so a fresh agent can check out this exact code"
+    }
+  ],
+  "settle": null,
+  "next": "mw.py compare exp/lr-sweep/runs/*.json --metric auc --baseline <arm>"
+}
+exit 0
+=== compare-noise
+{
+  "ok": true,
+  "metric": "auc",
+  "direction": "higher-better",
+  "baseline": "baseline",
+  "candidate": "candidate",
+  "arms": {
+    "baseline": {
+      "n": 5,
+      "mean": 0.79964,
+      "sd": 0.007717,
+      "ci95": [
+        0.79394,
+        0.80578
+      ],
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "spread": 0.0164
+    },
+    "candidate": {
+      "n": 5,
+      "mean": 0.82964,
+      "sd": 0.007717,
+      "ci95": [
+        0.82392,
+        0.83536
+      ],
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "spread": 0.0164
+    },
+    "rerun": {
+      "n": 5,
+      "mean": 0.79974,
+      "sd": 0.004575,
+      "ci95": [
+        0.79626,
+        0.80322
+      ],
+      "seeds": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "spread": 0.0114
+    }
+  },
+  "delta": 0.03,
+  "delta_ci95": [
+    0.03,
+    0.03
+  ],
+  "test": {
+    "kind": "paired sign-flip permutation (exact)",
+    "matched_seeds": 5,
+    "p": 0.0625
+  },
+  "noise_floor": 0.0001,
+  "min_effect": 0.01,
+  "bootstrap": {
+    "resamples": 2000,
+    "seed": 0
+  },
+  "verdict": "adopt",
+  "why": "better on auc; CI clears min_effect",
+  "findings": [
+    {
+      "code": "low-power",
+      "level": "warn",
+      "hint": "with 5 pairs the smallest possible two-sided p is 0.062; run more seeds if you need p<0.05"
+    }
+  ],
+  "hint": "report the verdict with these numbers and the manifest ids; never one number"
+}
+exit 0
+=== curve
+{
+  "ok": true,
+  "metric": "score",
+  "cost_key": "calls",
+  "direction": "higher-better",
+  "baseline": "best-of-n",
+  "curve": [
+    {
+      "budget": 5.0,
+      "arms": {
+        "best-of-n": {
+          "best_mean": 0.618667,
+          "n": 6,
+          "per_compute": 0.123733
+        },
+        "loop": {
+          "best_mean": 0.481833,
+          "n": 6,
+          "per_compute": 0.096367
+        }
+      },
+      "leader": "best-of-n"
+    },
+    {
+      "budget": 10.0,
+      "arms": {
+        "best-of-n": {
+          "best_mean": 0.621833,
+          "n": 6,
+          "per_compute": 0.062183
+        },
+        "loop": {
+          "best_mean": 0.532167,
+          "n": 6,
+          "per_compute": 0.053217
+        }
+      },
+      "leader": "best-of-n"
+    },
+    {
+      "budget": 20.0,
+      "arms": {
+        "best-of-n": {
+          "best_mean": 0.65,
+          "n": 6,
+          "per_compute": 0.0325
+        },
+        "loop": {
+          "best_mean": 0.61,
+          "n": 6,
+          "per_compute": 0.0305
+        }
+      },
+      "leader": "best-of-n"
+    },
+    {
+      "budget": 40.0,
+      "arms": {
+        "best-of-n": {
+          "best_mean": 0.657333,
+          "n": 6,
+          "per_compute": 0.016433
+        },
+        "loop": {
+          "best_mean": 0.7965,
+          "n": 6,
+          "per_compute": 0.019912
+        }
+      },
+      "leader": "loop"
+    }
+  ],
+  "crossovers": [
+    {
+      "between": [
+        20.0,
+        40.0
+      ],
+      "from": "best-of-n",
+      "to": "loop"
+    }
+  ],
+  "leader_at_max_budget": "loop",
+  "efficiency": [
+    {
+      "target": 0.6545,
+      "cost": {
+        "best-of-n": {
+          "median": null,
+          "reached": "3/6"
+        },
+        "loop": {
+          "median": 25.5,
+          "reached": "6/6"
+        }
+      },
+      "efficiency_vs_baseline": {
+        "loop": {
+          "ratio": 1.5686,
+          "lower_bound": true
+        }
+      }
+    },
+    {
+      "target": 0.732,
+      "cost": {
+        "best-of-n": {
+          "median": null,
+          "reached": "0/6"
+        },
+        "loop": {
+          "median": 33.0,
+          "reached": "6/6"
+        }
+      },
+      "efficiency_vs_baseline": {
+        "loop": {
+          "ratio": 1.2121,
+          "lower_bound": true
+        }
+      }
+    },
+    {
+      "target": 0.79625,
+      "cost": {
+        "best-of-n": {
+          "median": null,
+          "reached": "0/6"
+        },
+        "loop": {
+          "median": null,
+          "reached": "3/6"
+        }
+      },
+      "efficiency_vs_baseline": {}
+    }
+  ],
+  "findings": [
+    {
+      "code": "leader-flips",
+      "level": "warn",
+      "hint": "the leader changes with budget; a compare at one budget can pick either arm. Report the curve and the crossover"
+    }
+  ],
+  "hint": "report best-so-far vs compute for every arm, the crossover budgets, and the compute ratio to reach each target; never one budget"
+}
+exit 0
+=== compare-swing
+{
+  "ok": true,
+  "metric": "auc",
+  "direction": "higher-better",
+  "baseline": "old",
+  "candidate": "new",
+  "arms": {
+    "old": {
+      "n": 5,
+      "mean": 0.8,
+      "sd": 0.001581,
+      "ci95": [
+        0.7988,
+        0.8012
+      ],
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "spread": 0.004
+    },
+    "new": {
+      "n": 5,
+      "mean": 0.83,
+      "sd": 0.015811,
+      "ci95": [
+        0.818,
+        0.842
+      ],
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "spread": 0.04
+    }
+  },
+  "delta": 0.03,
+  "delta_ci95": [
+    0.0192,
+    0.0408
+  ],
+  "test": {
+    "kind": "paired sign-flip permutation (exact)",
+    "matched_seeds": 5,
+    "p": 0.0625
+  },
+  "noise_floor": null,
+  "min_effect": null,
+  "bootstrap": {
+    "resamples": 2000,
+    "seed": 0
+  },
+  "verdict": "adopt",
+  "why": "better on auc; CI clears 0",
+  "findings": [
+    {
+      "code": "no-manifest",
+      "level": "warn",
+      "hint": "10 of 10 runs have no manifest, so their numbers cannot be checked; rerun them with `mw.py run` (writes one per seed) and compare the manifests"
+    },
+    {
+      "code": "low-power",
+      "level": "warn",
+      "hint": "with 5 pairs the smallest possible two-sided p is 0.062; run more seeds if you need p<0.05"
+    },
+    {
+      "code": "variance-up",
+      "level": "warn",
+      "hint": "candidate sd 0.015811 is 10.00x the baseline's 0.001581 (spread 0.04 vs 0.004); rerun more seeds and report the worst run next to the mean",
+      "sd_ratio": 10.001,
+      "f_p": 0.000292
+    },
+    {
+      "code": "no-min-effect",
+      "level": "warn",
+      "hint": "pass --min-effect (or set it in spec.json) so a tiny real gain is not adopted"
+    }
+  ],
+  "hint": "report the verdict with these numbers and the manifest ids; never one number"
+}
+exit 0
+=== run-settled
+{
+  "ok": true,
+  "arm": "quick",
+  "n": 3,
+  "runs": [
+    {
+      "seed": 0,
+      "manifest": "exp/lr-sweep/runs\\quick-s0.json",
+      "id": "quick-s0",
+      "metrics": {
+        "auc": 0.8369
+      }
+    },
+    {
+      "seed": 1,
+      "manifest": "exp/lr-sweep/runs\\quick-s1.json",
+      "id": "quick-s1",
+      "metrics": {
+        "auc": 0.8227
+      }
+    },
+    {
+      "seed": 2,
+      "manifest": "exp/lr-sweep/runs\\quick-s2.json",
+      "id": "quick-s2",
+      "metrics": {
+        "auc": 0.8391
+      }
+    }
+  ],
+  "findings": [
+    {
+      "code": "no-git",
+      "level": "warn",
+      "hint": "no git commit: the code version is not pinned; put the code under git and rerun so a fresh agent can check out this exact code"
+    },
+    {
+      "code": "stopped-early",
+      "level": "info",
+      "hint": "differs after 3 of 5 seeds (per-look alpha 0.025); confirm with compare"
+    }
+  ],
+  "settle": {
+    "looks": [
+      3,
+      5
+    ],
+    "alpha": 0.05,
+    "alpha_per_look": 0.025,
+    "margin": null,
+    "metric": "auc",
+    "baseline": "baseline",
+    "decision": "differs",
+    "at": 3,
+    "history": [
+      {
+        "n": 3,
+        "mean_diff": 0.03,
+        "ci": [
+          0.03,
+          0.03
+        ],
+        "decision": "differs"
+      }
+    ]
+  },
+  "next": "mw.py compare exp/lr-sweep/runs/*.json --metric auc --baseline <arm>"
+}
+exit 0
+=== base-check
+{
+  "ok": false,
+  "wins": 3,
+  "wins_that_hold": 1,
+  "compared": 3,
+  "rows": [
+    {
+      "name": "arith",
+      "base": 0.0,
+      "new": 41.5,
+      "published": 62.0,
+      "gain": 41.5,
+      "holds": false,
+      "gain_over_published": -20.5
+    },
+    {
+      "name": "reading",
+      "base": 55.1,
+      "new": 61.0,
+      "published": 64.3,
+      "gain": 5.9,
+      "holds": false,
+      "gain_over_published": -3.3
+    },
+    {
+      "name": "code",
+      "base": 48.0,
+      "new": 53.2,
+      "published": 47.5,
+      "gain": 5.2,
+      "holds": true,
+      "gain_over_published": 5.7
+    }
+  ],
+  "findings": [
+    {
+      "code": "base-at-floor",
+      "level": "error",
+      "hint": "the base scores at or below chance: read its raw answers (first token, stripping, template, length cut) before calling it ability",
+      "names": [
+        "arith"
+      ]
+    },
+    {
+      "code": "win-below-published",
+      "level": "error",
+      "hint": "beats the base as scored here, not the base as its publisher scored it: rerun the base with its own card's settings before quoting the gain",
+      "names": [
+        "arith",
+        "reading"
+      ]
+    },
+    {
+      "code": "weak-base",
+      "level": "warn",
+      "hint": "the base scores under its published figure by more than --tol: the harness, split or thinking mode differs",
+      "names": [
+        "arith",
+        "reading"
+      ]
+    }
+  ]
+}
+exit 1
+=== repro-seeds
+{
+  "ok": false,
+  "tolerance": 0.005,
+  "rows": [
+    {
+      "name": "top1",
+      "claimed": 76.1,
+      "got": 75.82,
+      "n": 5,
+      "sd": 0.449444,
+      "interval": [
+        74.453041,
+        77.186959
+      ],
+      "level": 0.95,
+      "floored_by_tol": false,
+      "direction": "higher-better",
+      "rel_diff": 0.003679,
+      "pass": true,
+      "note": "inside 95% prediction interval of 5 seeds",
+      "kind": "numeric",
+      "tol_used": 0.005
+    },
+    {
+      "name": "top5",
+      "claimed": 92.9,
+      "got": 91.06,
+      "n": 5,
+      "sd": 0.114018,
+      "interval": [
+        90.6047,
+        91.5153
+      ],
+      "level": 0.95,
+      "floored_by_tol": true,
+      "direction": "higher-better",
+      "rel_diff": 0.019806,
+      "pass": false,
+      "note": "claim is better than the seeds support (overclaim)",
+      "kind": "numeric",
+      "tol_used": 0.005
+    }
+  ],
+  "passed": 1,
+  "failed": 1,
+  "missing": [],
+  "deviations": [
+    {
+      "what": "90 epochs on 1 GPU",
+      "why": "one card here",
+      "affects": "top1",
+      "kind": "execution"
+    }
+  ],
+  "findings": [],
+  "hint": "not reproduced: report each failing row with the deviations; do not round it to a pass"
+}
+exit 1
+=== repro-rules
+{
+  "ok": true,
+  "tolerance": 0.005,
+  "rows": [
+    {
+      "name": "top1",
+      "claimed": 76.1,
+      "got": 75.4,
+      "rel_diff": 0.009198,
+      "pass": true,
+      "note": "relative to claimed",
+      "kind": "numeric",
+      "tol_used": 0.01,
+      "where": "Table 2"
+    },
+    {
+      "name": "loss falls",
+      "claimed": null,
+      "got": {
+        "pass": true,
+        "evidence": "logs/val-loss.csv, 5 of 5 seeds"
+      },
+      "rel_diff": null,
+      "pass": true,
+      "note": "judged by the recorded rule",
+      "kind": "structural",
+      "tol_used": 0.005,
+      "where": "Figure 3",
+      "rule": "validation loss lower at epoch 90 than at epoch 30 on every seed"
+    }
+  ],
+  "passed": 2,
+  "failed": 0,
+  "missing": [],
+  "deviations": [
+    "torch 2.5 instead of 1.13"
+  ],
+  "findings": [],
+  "hint": "reproduced within tolerance"
 }
 exit 0

@@ -1,4 +1,6 @@
-# GitHub wiki (2026-12-14, mlwright 0.1.4)
+# GitHub wiki (2026-12-14, mlwright 0.1.4; updated 2027-01-01 to 0.1.15)
+
+The script and its saved output are those of 0.1.15, with cases for `curve`, `base-check`, the early stop, `variance-up`, seed lists and claim rules, and the noise arm. Inaccuracy 1 below is fixed in the README.
 
 Wiki: https://github.com/m4bwav/mlwright/wiki (commit 1e68b97, branch master). Made with the wikiwright skill; the first Home page was saved by the owner, these pages replaced it with a fast-forward push.
 

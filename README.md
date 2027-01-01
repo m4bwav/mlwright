@@ -29,7 +29,9 @@ Ask "my colleague says model B beats A by 1.2 points, can we ship B?", "is confi
 
 ```
 python skills/mlwright/scripts/mw.py new exp/lr-sweep --question "does lr 0.05 beat 0.1?"
+# fill in exp/lr-sweep/spec.json, then:
 python skills/mlwright/scripts/mw.py lock exp/lr-sweep
+python skills/mlwright/scripts/mw.py run --arm baseline --seeds 0-4 --metric auc --out exp/lr-sweep/runs -- python train.py --lr 0.1 --seed {seed}
 python skills/mlwright/scripts/mw.py run --arm candidate --seeds 0-4 --metric auc --out exp/lr-sweep/runs -- python train.py --lr 0.05 --seed {seed}
 python skills/mlwright/scripts/mw.py compare exp/lr-sweep/runs/*.json --metric auc --baseline baseline --min-effect 0.01
 python skills/mlwright/scripts/mw.py repro claims.json got.json --tol 0.05
@@ -42,9 +44,10 @@ python skills/mlwright/scripts/mw.py repro claims.json got.json --tol 0.05
 | `new` | experiment folder and `spec.json` (question, metric, arms, seeds) |
 | `lock` | stamps the spec's sha256 so later edits show |
 | `manifest write` / `verify` / `diff` | one run's record: commit, dirty flag, config, code and data hashes, seed, command, environment, metrics |
-| `run` | runs a command once per seed, reads the metric from its output, writes a manifest each (works outside git) |
-| `compare` | arms across matched seeds: mean gap, bootstrap interval, paired sign-flip test, noise floor, verdict |
-| `repro` | claimed vs got per number with a tolerance; refuses an empty claims file |
+| `run` | runs a command once per seed, reads the metric from its output, writes a manifest each (works outside git); `--stop-when-settled` stops at looks fixed in advance |
+| `compare` | arms across matched seeds: mean gap, bootstrap interval, paired sign-flip test, noise floor, verdict, and a warning when the candidate swings more between seeds |
+| `curve` | an agent loop against best-of-n at equal compute: best score so far per budget, and where the leader changes |
+| `repro` | claimed vs got per number with a tolerance, or against the spread of your own seeds; a rule per claim; refuses an empty claims file |
 | `base-check` | a gain table beside the base's own published scores: which wins only beat a badly scored base |
 
 Every command prints JSON with findings and hints.
